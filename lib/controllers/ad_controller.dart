@@ -1,10 +1,20 @@
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 class AdController extends GetxController {
+  // Set isDebug to true for test ads, false for production ads
+  static const bool isDebug = true;
+
+  // Test Ad Unit IDs (Only 2 types: Banner and Interstitial)
+  static const _testBannerAdUnit = "ca-app-pub-3940256099942544/6300978111";
+  static const _testInterstitialAdUnit =
+      "ca-app-pub-3940256099942544/1033173712";
+
+  // Production Ad Unit IDs
   static const _homeScreenBannerAdUnit =
       "ca-app-pub-6431086869827222/7791996890";
   static const _playerScreenBannerAdUnit =
@@ -15,6 +25,8 @@ class AdController extends GetxController {
       "ca-app-pub-6431086869827222/6703611667";
   static const _permissionScreenBannerAdUnit =
       "ca-app-pub-6431086869827222/9583860217";
+  static const _appOpenInterstitialAdUnit =
+      "ca-app-pub-6431086869827222/2335120880";
 
   final homeScreenBannerAd = Rxn<BannerAd>();
   final playerScreenBannerAd = Rxn<BannerAd>();
@@ -28,12 +40,20 @@ class AdController extends GetxController {
   final settingsScreenBannerAdLoaded = false.obs;
   final permissionScreenBannerAdLoaded = false.obs;
 
-  late final StreamSubscription<List<ConnectivityResult>>? _subscription;
+  InterstitialAd? _appOpenInterstitialAd;
+  bool _hasShownAppOpenAd = false;
+  bool _isLoadingAppOpenAd = false;
+
+  bool get hasShownAppOpenAd => _hasShownAppOpenAd;
+
+  StreamSubscription<List<ConnectivityResult>>? _subscription;
 
   @override
   void onInit() {
     super.onInit();
     MobileAds.instance.initialize().then((value) {
+      loadAndShowAppOpenInterstitialAd();
+
       homeScreenBannerAd.value = _getBannerAd(
         adUnitId: _homeScreenBannerAdUnit,
         adState: homeScreenBannerAdLoaded,
@@ -41,6 +61,7 @@ class AdController extends GetxController {
       playerScreenBannerAd.value = _getBannerAd(
         adUnitId: _playerScreenBannerAdUnit,
         adState: playerScreenBannerAdLoaded,
+        adSize: AdSize.largeBanner,
       );
       searchScreenBannerAd.value = _getBannerAd(
         adUnitId: _searchScreenBannerAdUnit,
@@ -55,9 +76,14 @@ class AdController extends GetxController {
         adState: permissionScreenBannerAdLoaded,
       );
 
-      Connectivity().onConnectivityChanged.listen((event) {
+      _subscription = Connectivity().onConnectivityChanged.listen((event) {
         if (event.contains(ConnectivityResult.mobile) ||
             event.contains(ConnectivityResult.wifi)) {
+          if (!_hasShownAppOpenAd &&
+              _appOpenInterstitialAd == null &&
+              !_isLoadingAppOpenAd) {
+            loadAndShowAppOpenInterstitialAd();
+          }
           if (!homeScreenBannerAdLoaded.value) {
             homeScreenBannerAd.value?.load();
           }
@@ -78,9 +104,53 @@ class AdController extends GetxController {
     });
   }
 
+  void loadAndShowAppOpenInterstitialAd() {
+    if (_hasShownAppOpenAd || _isLoadingAppOpenAd) return;
+
+    _isLoadingAppOpenAd = true;
+    InterstitialAd.load(
+      adUnitId: isDebug ? _testInterstitialAdUnit : _appOpenInterstitialAdUnit,
+      request: const AdRequest(),
+      adLoadCallback: InterstitialAdLoadCallback(
+        onAdLoaded: (InterstitialAd ad) {
+          _isLoadingAppOpenAd = false;
+          _appOpenInterstitialAd = ad;
+          _showAppOpenInterstitialAd();
+        },
+        onAdFailedToLoad: (LoadAdError error) {
+          _isLoadingAppOpenAd = false;
+          _appOpenInterstitialAd = null;
+          debugPrint('InterstitialAd failed to load: $error');
+        },
+      ),
+    );
+  }
+
+  void _showAppOpenInterstitialAd() {
+    if (_appOpenInterstitialAd == null || _hasShownAppOpenAd) return;
+
+    _appOpenInterstitialAd!.fullScreenContentCallback =
+        FullScreenContentCallback(
+          onAdShowedFullScreenContent: (ad) {
+            _hasShownAppOpenAd = true;
+          },
+          onAdDismissedFullScreenContent: (ad) {
+            ad.dispose();
+            _appOpenInterstitialAd = null;
+          },
+          onAdFailedToShowFullScreenContent: (ad, AdError error) {
+            ad.dispose();
+            _appOpenInterstitialAd = null;
+          },
+        );
+
+    _appOpenInterstitialAd!.show();
+  }
+
   @override
   void dispose() {
     _subscription?.cancel();
+    _appOpenInterstitialAd?.dispose();
     homeScreenBannerAd.value?.dispose();
     permissionScreenBannerAd.value?.dispose();
     searchScreenBannerAd.value?.dispose();
@@ -92,10 +162,11 @@ class AdController extends GetxController {
   BannerAd _getBannerAd({
     required String adUnitId,
     required RxBool adState,
+    AdSize adSize = AdSize.banner,
   }) {
     return BannerAd(
-      size: AdSize.banner,
-      adUnitId: adUnitId,
+      size: adSize,
+      adUnitId: isDebug ? _testBannerAdUnit : adUnitId,
       listener: BannerAdListener(
         onAdLoaded: (ad) {
           adState.value = true;

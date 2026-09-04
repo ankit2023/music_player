@@ -26,16 +26,13 @@ class PlayerScreen extends StatelessWidget {
       label: 'Current Track',
       child: Scaffold(
         appBar: AppBar(
-          title: Text(
-            'Current Track',
-            style: AppTypography.medium18,
-          ),
+          title: Text('Current Track', style: AppTypography.medium18),
         ),
         body: Obx(() {
           final selectedSong = _playerController.selectedSong.value!;
           return Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(35),
+            padding: const EdgeInsets.all(28),
             child: Column(
               children: [
                 CustomQueryArtworkWidget(
@@ -64,136 +61,141 @@ class PlayerScreen extends StatelessWidget {
                 ),
                 const Spacer(),
                 StreamBuilder(
-                    stream: _playerController.getPlayerStateStream(),
-                    builder: (context, snapshot) {
-                      final playerState = snapshot.data;
-                      final isPlaying = playerState?.playing ?? false;
-                      if (isPlaying) {
-                        return LoadingAnimationWidget.beat(
-                          size: 30,
-                          color: Theme.of(context).primaryColor,
-                        );
-                      } else {
-                        return const Gap(0);
-                      }
-                    }),
+                  stream: _playerController.getPlayerStateStream(),
+                  builder: (context, snapshot) {
+                    final playerState = snapshot.data;
+                    final isPlaying = playerState?.playing ?? false;
+                    if (isPlaying) {
+                      return LoadingAnimationWidget.beat(
+                        size: 30,
+                        color: Theme.of(context).primaryColor,
+                      );
+                    } else {
+                      return const Gap(0);
+                    }
+                  },
+                ),
+                const Spacer(),
+                Obx(() {
+                  final playerScreenBannerAd =
+                      _adController.playerScreenBannerAd.value;
+                  final playerScreenBannerAdLoaded =
+                      _adController.playerScreenBannerAdLoaded.value;
+                  if (playerScreenBannerAdLoaded &&
+                      playerScreenBannerAd != null) {
+                    return SizedBox(
+                      height: AdSize.largeBanner.height.toDouble(),
+                      child: AdWidget(ad: playerScreenBannerAd),
+                    );
+                  }
+                  return const SizedBox();
+                }),
                 const Spacer(),
                 StreamBuilder(
-                    stream: _playerController.getPlayerPositionDataStream(),
-                    builder: (context, snapshot) {
-                      final playerPositionData = snapshot.data;
-                      final position =
-                          playerPositionData?.position ?? Duration.zero;
-                      final bufferedPosition =
-                          playerPositionData?.bufferedPosition ?? Duration.zero;
-                      final duration =
-                          playerPositionData?.duration ?? Duration.zero;
-                      return ProgressBar(
-                        progress: position,
-                        buffered: bufferedPosition,
-                        total: duration,
-                        onSeek: _playerController.seek,
-                      );
-                    }),
+                  stream: _playerController.getPlayerPositionDataStream(),
+                  builder: (context, snapshot) {
+                    final playerPositionData = snapshot.data;
+                    final position =
+                        playerPositionData?.position ?? Duration.zero;
+                    final bufferedPosition =
+                        playerPositionData?.bufferedPosition ?? Duration.zero;
+                    final duration =
+                        playerPositionData?.duration ?? Duration.zero;
+                    return ProgressBar(
+                      progress: position,
+                      buffered: bufferedPosition,
+                      total: duration,
+                      onSeek: _playerController.seek,
+                    );
+                  },
+                ),
                 const Gap(20),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Obx(() {
-                      final shuffleingOn = _playerController.shuffleingOn.value;
-                      return ShuffleButton(
-                        isEnable: shuffleingOn,
-                        onPressed: _playerController.setShuffleing,
-                      );
-                    }),
-                    Semantics(
-                      label: 'Select Previous',
-                      child: IconButton(
-                        onPressed: _playerController.selectPreviousSong,
-                        icon: const Icon(
-                          Icons.skip_previous_rounded,
-                          size: 40,
+                SafeArea(
+                  top: false,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Obx(() {
+                        final shuffleingOn =
+                            _playerController.shuffleingOn.value;
+                        return ShuffleButton(
+                          isEnable: shuffleingOn,
+                          onPressed: _playerController.setShuffleing,
+                        );
+                      }),
+                      Semantics(
+                        label: 'Select Previous',
+                        child: IconButton(
+                          onPressed: _playerController.selectPreviousSong,
+                          icon: const Icon(
+                            Icons.skip_previous_rounded,
+                            size: 40,
+                          ),
                         ),
                       ),
-                    ),
-                    StreamBuilder(
-                      stream: _playerController.getPlayerStateStream(),
-                      builder: (context, snapshot) {
-                        final playerState = snapshot.data;
-                        final isPlaying = playerState?.playing ?? false;
-                        if (isPlaying) {
+                      StreamBuilder(
+                        stream: _playerController.getPlayerStateStream(),
+                        builder: (context, snapshot) {
+                          final playerState = snapshot.data;
+                          final isPlaying = playerState?.playing ?? false;
+                          if (isPlaying) {
+                            return PlayPauseButton(
+                              label: 'Pause',
+                              iconData: Icons.pause_rounded,
+                              onPressed: _playerController.pause,
+                            );
+                          }
+
                           return PlayPauseButton(
-                            label: 'Pause',
-                            iconData: Icons.pause_rounded,
-                            onPressed: _playerController.pause,
+                            label: 'Play',
+                            iconData: Icons.play_arrow_rounded,
+                            onPressed: _playerController.play,
+                          );
+                        },
+                      ),
+                      Semantics(
+                        label: 'Select Next',
+                        child: IconButton(
+                          onPressed: _playerController.selectNextSong,
+                          icon: const Icon(Icons.skip_next_rounded, size: 40),
+                        ),
+                      ),
+                      Obx(() {
+                        final playMode = _playerController.playMode.value;
+                        if (playMode == PlayMode.repeat) {
+                          return RepeatModeButton(
+                            playMode: playMode,
+                            onPressed: _playerController.setPlayMode,
+                            size: 22,
+                            iconData: Icons.repeat,
+                            label: 'Repeat',
+                          );
+                        } else if (playMode == PlayMode.single) {
+                          return RepeatModeButton(
+                            playMode: playMode,
+                            onPressed: _playerController.setPlayMode,
+                            size: 22,
+                            iconData: Icons.repeat_one,
+                            label: 'Repeat Once',
+                          );
+                        } else {
+                          return RepeatModeButton(
+                            playMode: playMode,
+                            onPressed: _playerController.setPlayMode,
+                            size: 18,
+                            iconData: Icons.repeat_one,
+                            label: 'No Repeat',
+                            color: AppColors.grey,
                           );
                         }
-
-                        return PlayPauseButton(
-                          label: 'Play',
-                          iconData: Icons.play_arrow_rounded,
-                          onPressed: _playerController.play,
-                        );
-                      },
-                    ),
-                    Semantics(
-                      label: 'Select Next',
-                      child: IconButton(
-                        onPressed: _playerController.selectNextSong,
-                        icon: const Icon(
-                          Icons.skip_next_rounded,
-                          size: 40,
-                        ),
-                      ),
-                    ),
-                    Obx(() {
-                      final playMode = _playerController.playMode.value;
-                      if (playMode == PlayMode.repeat) {
-                        return RepeatModeButton(
-                          playMode: playMode,
-                          onPressed: _playerController.setPlayMode,
-                          size: 22,
-                          iconData: Icons.repeat,
-                          label: 'Repeat',
-                        );
-                      } else if (playMode == PlayMode.single) {
-                        return RepeatModeButton(
-                          playMode: playMode,
-                          onPressed: _playerController.setPlayMode,
-                          size: 22,
-                          iconData: Icons.repeat_one,
-                          label: 'Repeat Once',
-                        );
-                      } else {
-                        return RepeatModeButton(
-                          playMode: playMode,
-                          onPressed: _playerController.setPlayMode,
-                          size: 18,
-                          iconData: Icons.repeat_one,
-                          label: 'No Repeat',
-                          color: AppColors.grey,
-                        );
-                      }
-                    }),
-                  ],
+                      }),
+                    ],
+                  ),
                 ),
+                const Gap(20),
               ],
             ),
           );
-        }),
-        bottomNavigationBar: Obx(() {
-          final playerScreenBannerAd = _adController.playerScreenBannerAd.value;
-          final playerScreenBannerAdLoaded =
-              _adController.playerScreenBannerAdLoaded.value;
-          if (playerScreenBannerAdLoaded && playerScreenBannerAd != null) {
-            return SizedBox(
-              height: 50,
-              child: AdWidget(
-                ad: playerScreenBannerAd,
-              ),
-            );
-          }
-          return const SizedBox();
         }),
       ),
     );
