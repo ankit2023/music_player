@@ -18,9 +18,7 @@ class SearchScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const border = UnderlineInputBorder(
-      borderSide: BorderSide(
-        color: AppColors.white,
-      ),
+      borderSide: BorderSide(color: AppColors.white),
     );
     return Semantics(
       label: 'Search Screen',
@@ -30,9 +28,7 @@ class SearchScreen extends StatelessWidget {
             controller: _searchController,
             onChanged: _playerController.search,
             onTapOutside: (event) => FocusScope.of(context).unfocus(),
-            style: AppTypography.extraLight16.copyWith(
-              color: AppColors.white,
-            ),
+            style: AppTypography.extraLight16.copyWith(color: AppColors.white),
             decoration: InputDecoration(
               hintText: 'Search',
               hintStyle: AppTypography.light15.copyWith(
@@ -48,10 +44,7 @@ class SearchScreen extends StatelessWidget {
                     _searchController.clear();
                     _playerController.clearFilteredSongs();
                   },
-                  icon: const Icon(
-                    Icons.clear,
-                    color: AppColors.white,
-                  ),
+                  icon: const Icon(Icons.clear, color: AppColors.white),
                 ),
               ),
             ),
@@ -65,28 +58,28 @@ class SearchScreen extends StatelessWidget {
                   itemCount: _playerController.filteredSongs.length,
                   itemBuilder: (context, index) {
                     return SongTile(
-                        song: _playerController.filteredSongs[index]);
+                      song: _playerController.filteredSongs[index],
+                    );
                   },
                 );
               }),
             ),
+            Obx(() {
+              final searchScreenBannerAd =
+                  _adController.searchScreenBannerAd.value;
+              final searchScreenBannerAdLoaded =
+                  _adController.searchScreenBannerAdLoaded.value;
+              if (searchScreenBannerAdLoaded && searchScreenBannerAd != null) {
+                return SizedBox(
+                  height: 50,
+                  child: AdWidget(ad: searchScreenBannerAd),
+                );
+              }
+              return const SizedBox();
+            }),
             SelectedSongTile(),
           ],
         ),
-        bottomNavigationBar: Obx(() {
-          final searchScreenBannerAd = _adController.searchScreenBannerAd.value;
-          final searchScreenBannerAdLoaded =
-              _adController.searchScreenBannerAdLoaded.value;
-          if (searchScreenBannerAdLoaded && searchScreenBannerAd != null) {
-            return SizedBox(
-              height: 50,
-              child: AdWidget(
-                ad: searchScreenBannerAd,
-              ),
-            );
-          }
-          return const SizedBox();
-        }),
       ),
     );
   }

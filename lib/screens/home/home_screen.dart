@@ -20,47 +20,44 @@ class HomeScreen extends StatelessWidget {
       label: 'Home Screen',
       child: Scaffold(
         appBar: const HomeScreenAppbar(),
-        body: Obx(
-          () {
-            if (_playerController.isSongsLoading.value) {
-              return Center(
-                child: LoadingAnimationWidget.fourRotatingDots(
-                  size: 36,
-                  color: Theme.of(context).primaryColor,
-                ),
-              );
-            }
-      
-            return RefreshIndicator(
-              onRefresh: _playerController.getSongs,
-              child: Column(
-                children: [
-                  Expanded(
-                    child: ListView.builder(
-                      itemCount: _playerController.songs.length,
-                      itemBuilder: (context, index) =>
-                          SongTile(song: _playerController.songs[index]),
-                    ),
-                  ),
-                  SelectedSongTile(),
-                ],
-              ),
-            );
-          },
-        ),
-        bottomNavigationBar: Obx(() {
-          final homeScreenBannerAd = _adController.homeScreenBannerAd.value;
-          final homeScreenBannerAdLoaded =
-              _adController.homeScreenBannerAdLoaded.value;
-          if (homeScreenBannerAdLoaded && homeScreenBannerAd != null) {
-            return SizedBox(
-              height: 50,
-              child: AdWidget(
-                ad: homeScreenBannerAd,
+        body: Obx(() {
+          if (_playerController.isSongsLoading.value) {
+            return Center(
+              child: LoadingAnimationWidget.fourRotatingDots(
+                size: 36,
+                color: Theme.of(context).primaryColor,
               ),
             );
           }
-          return const SizedBox();
+
+          return RefreshIndicator(
+            onRefresh: _playerController.getSongs,
+            child: Column(
+              children: [
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: _playerController.songs.length,
+                    itemBuilder: (context, index) =>
+                        SongTile(song: _playerController.songs[index]),
+                  ),
+                ),
+                Obx(() {
+                  final homeScreenBannerAd =
+                      _adController.homeScreenBannerAd.value;
+                  final homeScreenBannerAdLoaded =
+                      _adController.homeScreenBannerAdLoaded.value;
+                  if (homeScreenBannerAdLoaded && homeScreenBannerAd != null) {
+                    return SizedBox(
+                      height: 50,
+                      child: AdWidget(ad: homeScreenBannerAd),
+                    );
+                  }
+                  return const SizedBox();
+                }),
+                SelectedSongTile(),
+              ],
+            ),
+          );
         }),
       ),
     );
