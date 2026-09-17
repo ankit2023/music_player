@@ -1,44 +1,50 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
-import 'package:music_player/constants/app_themes.dart';
-import 'package:music_player/controllers/ad_controller.dart';
-import 'package:music_player/controllers/app_controller.dart';
-import 'package:music_player/controllers/player_controller.dart';
-import 'package:music_player/screens/home/home_screen.dart';
-import 'package:music_player/screens/permission/permission_screen.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+
+import 'config/routes/app_router.dart';
+import 'config/theme/app_theme.dart';
+import 'core/constants/app_constants.dart';
+import 'core/utils/di_injector.dart';
+import 'logic/theme/theme_cubit.dart';
+import 'logic/theme/theme_state.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await GetStorage.init();
-  Get.put(GetStorage());
-  final appController = Get.put(AppController());
-  await appController.init();
-  final playerController = Get.put(PlayerController());
-  await playerController.init();
-  Get.put(AdController());
-  runApp(MyApp());
+  await DiInjector.initMain();
+  runApp(const MyApp());
 }
 
 class MyApp extends StatelessWidget {
-  MyApp({super.key});
-
-  final _appController = Get.find<AppController>();
-  final _playerController = Get.find<PlayerController>();
+  const MyApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Obx(
-      () => GetMaterialApp(
-        debugShowCheckedModeBanner: false,
-        title: 'Music Player',
-        theme: AppThemes.lightTheme(_appController.primaryColor.value),
-        darkTheme: AppThemes.darkTheme(_appController.primaryColor.value),
-        themeMode: _appController.getThemeMode(),
-        home: _playerController.permissionsStatus.value
-            ? HomeScreen()
-            : PermissionScreen(),
-      ),
+    return ScreenUtilInit(
+      designSize: const Size(390, 844),
+      minTextAdapt: true,
+      splitScreenMode: true,
+      builder: (context, child) {
+        return BlocBuilder<ThemeCubit, ThemeState>(
+          bloc: sl<ThemeCubit>(),
+          builder: (context, themeState) {
+            return MaterialApp.router(
+              title: AppConstants.appName,
+              debugShowCheckedModeBanner: false,
+              themeMode: themeState.themeMode,
+              theme: AppTheme.getTheme(
+                isDark: false,
+                primaryColor: themeState.primaryColor,
+              ),
+              darkTheme: AppTheme.getTheme(
+                isDark: true,
+                primaryColor: themeState.primaryColor,
+              ),
+              routerConfig: AppRouter.router,
+            );
+          },
+        );
+      },
     );
   }
 }

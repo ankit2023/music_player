@@ -1,0 +1,180 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gap/gap.dart';
+import '../../config/theme/app_colors.dart';
+import '../../config/theme/app_typography.dart';
+import '../../data/models/song_model.dart';
+
+class SongDetailsBottomSheet extends StatelessWidget {
+  final SongModel song;
+
+  const SongDetailsBottomSheet({
+    super.key,
+    required this.song,
+  });
+
+  static Future<void> show(BuildContext context, SongModel song) {
+    return showModalBottomSheet(
+      context: context,
+      backgroundColor: Theme.of(context).cardColor,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
+      ),
+      builder: (_) => SongDetailsBottomSheet(song: song),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final textPrimary =
+        theme.textTheme.bodyLarge?.color ?? AppColors.darkTextPrimary;
+    final textSecondary =
+        theme.textTheme.bodyMedium?.color ?? AppColors.darkTextSecondary;
+
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 20.h),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 44.w,
+                height: 4.h,
+                decoration: BoxDecoration(
+                  color: theme.dividerColor,
+                  borderRadius: BorderRadius.circular(2.r),
+                ),
+              ),
+            ),
+            Gap(20.h),
+            Row(
+              children: [
+                Container(
+                  width: 52.r,
+                  height: 52.r,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: song.gradientColors,
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(14.r),
+                  ),
+                  child: const Icon(
+                    Icons.music_note_rounded,
+                    color: Colors.white,
+                    size: 28,
+                  ),
+                ),
+                Gap(16.w),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        song.title,
+                        style: AppTypography.titleMedium(textPrimary),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Gap(4.h),
+                      Text(
+                        '${song.artist} • ${song.album}',
+                        style: AppTypography.bodySmall(textSecondary),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            Gap(20.h),
+            Divider(color: theme.dividerColor),
+            Gap(12.h),
+            _MetadataRow(
+              label: 'Duration',
+              value: song.duration,
+              icon: Icons.timer_outlined,
+            ),
+            _MetadataRow(
+              label: 'Audio Format',
+              value: song.format,
+              icon: Icons.audio_file_outlined,
+            ),
+            _MetadataRow(
+              label: 'Bitrate',
+              value: song.bitrate,
+              icon: Icons.speed_rounded,
+            ),
+            _MetadataRow(
+              label: 'File Size',
+              value: song.size,
+              icon: Icons.folder_open_rounded,
+            ),
+            _MetadataRow(
+              label: 'Location',
+              value: '${song.path}${song.title}.mp3',
+              icon: Icons.storage_rounded,
+              isPath: true,
+            ),
+            Gap(16.h),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MetadataRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final IconData icon;
+  final bool isPath;
+
+  const _MetadataRow({
+    required this.label,
+    required this.value,
+    required this.icon,
+    this.isPath = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final textPrimary =
+        theme.textTheme.bodyLarge?.color ?? AppColors.darkTextPrimary;
+    final textSecondary =
+        theme.textTheme.bodyMedium?.color ?? AppColors.darkTextSecondary;
+
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: 8.h),
+      child: Row(
+        crossAxisAlignment:
+            isPath ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+        children: [
+          Icon(icon, size: 18.sp, color: theme.primaryColor),
+          Gap(12.w),
+          Text(
+            label,
+            style: AppTypography.bodySmall(textSecondary),
+          ),
+          const Spacer(),
+          Expanded(
+            flex: isPath ? 2 : 1,
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: AppTypography.labelMedium(textPrimary),
+              maxLines: isPath ? 2 : 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

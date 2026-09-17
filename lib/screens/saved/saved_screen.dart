@@ -1,0 +1,157 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gap/gap.dart';
+import '../../config/routes/app_routes.dart';
+import '../../config/theme/app_colors.dart';
+import '../../config/theme/app_typography.dart';
+import '../../core/enums/filter_type.dart';
+import '../../core/widgets/delete_confirm_bottom_sheet.dart';
+import '../../core/widgets/filter_chips_bar.dart';
+import '../../core/widgets/song_tile.dart';
+import '../../data/models/song_model.dart';
+import '../../logic/mock/mock_data.dart';
+import 'widgets/saved_empty_state.dart';
+
+class SavedScreen extends StatefulWidget {
+  const SavedScreen({super.key});
+
+  @override
+  State<SavedScreen> createState() => _SavedScreenState();
+}
+
+class _SavedScreenState extends State<SavedScreen> {
+  SongFilterType _selectedFilter = SongFilterType.all;
+  late List<SongModel> _favoriteSongs;
+
+  @override
+  void initState() {
+    super.initState();
+    _favoriteSongs = List.from(MockData.favoriteSongs);
+  }
+
+  void _handleFilterChange(SongFilterType filter) {
+    setState(() {
+      _selectedFilter = filter;
+      _applyFilter();
+    });
+  }
+
+  void _applyFilter() {
+    List<SongModel> list = List.from(MockData.favoriteSongs);
+    switch (_selectedFilter) {
+      case SongFilterType.all:
+        break;
+      case SongFilterType.recentlyAdded:
+        list = list.reversed.toList();
+        break;
+      case SongFilterType.artist:
+        list.sort((a, b) => a.artist.compareTo(b.artist));
+        break;
+      case SongFilterType.album:
+        list.sort((a, b) => a.album.compareTo(b.album));
+        break;
+      case SongFilterType.duration:
+        list.sort((a, b) => b.durationInSeconds.compareTo(a.durationInSeconds));
+        break;
+    }
+    _favoriteSongs = list;
+  }
+
+  void _removeFromFavorites(int index) {
+    final song = _favoriteSongs[index];
+    DeleteConfirmBottomSheet.show(
+      context,
+      title: 'Remove Favorite',
+      message: 'Remove "${song.title}" from your saved favorites?',
+      confirmLabel: 'Remove',
+      onConfirm: () {
+        setState(() {
+          _favoriteSongs.removeAt(index);
+        });
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final textPrimary =
+        theme.textTheme.bodyLarge?.color ?? AppColors.darkTextPrimary;
+    final textSecondary =
+        theme.textTheme.bodyMedium?.color ?? AppColors.darkTextSecondary;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Row(
+          children: [
+            Container(
+              padding: EdgeInsets.all(8.r),
+              decoration: BoxDecoration(
+                color: AppColors.error.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(10.r),
+              ),
+              child: Icon(
+                Icons.favorite_rounded,
+                color: AppColors.error,
+                size: 20.sp,
+              ),
+            ),
+            Gap(10.w),
+            Text(
+              'Saved Favorites',
+              style: AppTypography.titleLarge(textPrimary),
+            ),
+          ],
+        ),
+      ),
+      body: _favoriteSongs.isEmpty
+          ? const SavedEmptyState()
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Gap(4.h),
+                FilterChipsBar(
+                  selectedFilter: _selectedFilter,
+                  onFilterSelected: _handleFilterChange,
+                ),
+                Gap(12.h),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 20.w),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Liked Songs (${_favoriteSongs.length})',
+                          style: AppTypography.labelLarge(textSecondary),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      Text(
+                        'Sorted by ${_selectedFilter.label}',
+                        style: AppTypography.labelSmall(theme.primaryColor),
+                      ),
+                    ],
+                  ),
+                ),
+                Gap(8.h),
+                Expanded(
+                  child: ListView.builder(
+                    padding: EdgeInsets.symmetric(horizontal: 16.w),
+                    itemCount: _favoriteSongs.length,
+                    itemBuilder: (context, index) {
+                      final song = _favoriteSongs[index];
+                      return SongTile(
+                        song: song,
+                        onTap: () => context.goToSongDetails(song),
+                        onFavoriteToggle: () => _removeFromFavorites(index),
+                        onDelete: () => _removeFromFavorites(index),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+}

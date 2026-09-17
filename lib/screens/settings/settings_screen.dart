@@ -1,154 +1,148 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_colorpicker/flutter_colorpicker.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
-import 'package:get/get.dart';
-import 'package:google_mobile_ads/google_mobile_ads.dart';
-import 'package:music_player/constants/app_typography.dart';
-import 'package:music_player/controllers/ad_controller.dart';
-import 'package:music_player/controllers/app_controller.dart';
-import 'package:music_player/screens/home/widgets/color_picker_dialog.dart';
+import '../../config/routes/app_routes.dart';
+import '../../config/theme/app_colors.dart';
+import '../../config/theme/app_typography.dart';
+import '../../core/constants/app_constants.dart';
+import '../../core/utils/di_injector.dart';
+import '../../core/widgets/color_picker_bottom_sheet.dart';
+import '../../logic/theme/theme_cubit.dart';
+import '../../logic/theme/theme_state.dart';
+import 'widgets/settings_section_header.dart';
+import 'widgets/settings_theme_selector.dart';
+import 'widgets/settings_tile.dart';
 
 class SettingsScreen extends StatelessWidget {
-  SettingsScreen({super.key});
+  const SettingsScreen({super.key});
 
-  final _appController = Get.find<AppController>();
-  final _adController = Get.find<AdController>();
+  void _showInfoDialog(BuildContext context, String title, String content) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Theme.of(ctx).cardColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20.r),
+        ),
+        title: Text(
+          title,
+          style: AppTypography.titleLarge(
+            Theme.of(ctx).colorScheme.onSurface,
+          ),
+        ),
+        content: Text(
+          content,
+          style: AppTypography.bodyMedium(
+            Theme.of(ctx).textTheme.bodyMedium?.color ??
+                AppColors.darkTextSecondary,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(
+              'Close',
+              style: AppTypography.titleSmall(Theme.of(ctx).primaryColor),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      label: 'Settings',
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Settings'),
+    final theme = Theme.of(context);
+    final textPrimary =
+        theme.textTheme.bodyLarge?.color ?? AppColors.darkTextPrimary;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          'Settings',
+          style: AppTypography.titleLarge(textPrimary),
         ),
-        body: Column(
-          children: [
-            const Gap(5),
-            ListTile(
-              title: Text(
-                'General',
-                style: AppTypography.light15.copyWith(
-                  color: Theme.of(context).primaryColor,
+      ),
+      body: BlocBuilder<ThemeCubit, ThemeState>(
+        bloc: sl<ThemeCubit>(),
+        builder: (context, themeState) {
+          return ListView(
+            padding: EdgeInsets.symmetric(vertical: 8.h),
+            children: [
+              const SettingsSectionHeader(title: 'Appearance & Style'),
+              SettingsThemeSelector(currentMode: themeState.themeMode),
+              Gap(12.h),
+              SettingsTile(
+                title: 'Primary Accent Color',
+                subtitle: 'Customize player highlights and buttons',
+                leadingIcon: Icons.palette_rounded,
+                trailing: Container(
+                  width: 28.r,
+                  height: 28.r,
+                  decoration: BoxDecoration(
+                    color: themeState.primaryColor,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: themeState.primaryColor.withValues(alpha: 0.4),
+                        blurRadius: 6,
+                        spreadRadius: 1,
+                      ),
+                    ],
+                  ),
+                ),
+                onTap: () =>
+                    ColorPickerBottomSheet.show(context, themeState.primaryColor),
+              ),
+              const SettingsSectionHeader(title: 'App Experience & Setup'),
+              SettingsTile(
+                title: 'Permissions Manager',
+                subtitle: 'Manage audio storage and notifications',
+                leadingIcon: Icons.verified_user_outlined,
+                onTap: () => context.goToPermission(),
+              ),
+              SettingsTile(
+                title: 'Onboarding Tour',
+                subtitle: 'View introduction and feature walkthrough',
+                leadingIcon: Icons.explore_outlined,
+                onTap: () => context.goToOnboarding(),
+              ),
+              const SettingsSectionHeader(title: 'About & Legal'),
+              SettingsTile(
+                title: 'Privacy Policy',
+                subtitle: 'How SoundWave protects your personal data',
+                leadingIcon: Icons.privacy_tip_outlined,
+                onTap: () => _showInfoDialog(
+                  context,
+                  'Privacy Policy',
+                  AppConstants.defaultPrivacyPolicy,
                 ),
               ),
-            ),
-            Container(
-              height: 45,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 15,
+              SettingsTile(
+                title: 'Terms & Conditions',
+                subtitle: 'Usage guidelines and agreements',
+                leadingIcon: Icons.description_outlined,
+                onTap: () => _showInfoDialog(
+                  context,
+                  'Terms & Conditions',
+                  AppConstants.defaultTermsAndConditions,
+                ),
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Text(
-                    'Dark Theme',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  Obx(
-                    () {
-                      return Semantics(
-                      label: 'Toggle Theme',
-                      child: Switch(
-                        value: _appController.isDarkMode.value,
-                        onChanged: (value) => _appController.toggleThemeMode(),
-                        thumbIcon: WidgetStateProperty.resolveWith((states) {
-                          if (states.contains(WidgetState.selected)) {
-                            return const Icon(Icons.dark_mode);
-                          }
-                          return const Icon(Icons.light_mode);
-                        }),
-                      ),
-                    );
-                    },
-                  ),
-                ],
-              ),
-            ),
-            const Gap(15),
-            Container(
-              height: 45,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 15,
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Text(
-                    'Primary Color',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  Obx(
-                    () {
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 6.0),
-                        child: Semantics(
-                          label: 'Select Theme Primary Color',
-                          child: GestureDetector(
-                            onTap: () => Get.dialog(ColorPickerDialog()),
-                            child: FittedBox(
-                              child: ColorIndicator(
-                                HSVColor.fromColor(_appController.primaryColor.value),
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
-            const Gap(10),
-            Semantics(
-              label: 'About App',
-              child: AboutListTile(
-                applicationName: _appController.appName,
-                applicationLegalese:
-                    'Version: ${_appController.version}\nBuild Number: ${_appController.buildNumber}\nDeveloped by Ankit kumar',
-              ),
-            ),
-            const Gap(10),
-            Semantics(
-              label: 'Licenses',
-              child: ListTile(
+              SettingsTile(
+                title: 'App Version & Licenses',
+                subtitle: AppConstants.appVersion,
+                leadingIcon: Icons.info_outline_rounded,
                 onTap: () => showLicensePage(
                   context: context,
+                  applicationName: AppConstants.appName,
+                  applicationVersion: AppConstants.appVersion,
                 ),
-                title: const Text('Licenses'),
               ),
-            ),
-            const Spacer(),
-            ListTile(
-              title: Text(
-                _appController.appName,
-                textAlign: TextAlign.center,
-              ),
-              subtitle: Text(
-                _appController.version,
-                textAlign: TextAlign.center,
-              ),
-              titleAlignment: ListTileTitleAlignment.center,
-            )
-          ],
-        ),
-        bottomNavigationBar: Obx(() {
-          final settingsScreenBannerAd =
-              _adController.settingsScreenBannerAd.value;
-          final settingsScreenBannerAdLoaded =
-              _adController.settingsScreenBannerAdLoaded.value;
-          if (settingsScreenBannerAdLoaded && settingsScreenBannerAd != null) {
-            return SizedBox(
-              height: 50,
-              child: AdWidget(
-                ad: settingsScreenBannerAd,
-              ),
-            );
-          }
-          return const SizedBox();
-        }),
+              Gap(40.h),
+            ],
+          );
+        },
       ),
     );
   }

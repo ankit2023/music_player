@@ -1,64 +1,193 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
-import 'package:google_mobile_ads/google_mobile_ads.dart';
-import 'package:loading_animation_widget/loading_animation_widget.dart';
-import 'package:music_player/controllers/ad_controller.dart';
-import 'package:music_player/controllers/player_controller.dart';
-import 'package:music_player/screens/home/widgets/home_screen_appbar.dart';
-import 'package:music_player/screens/home/widgets/selected_song_tile.dart';
-import 'package:music_player/screens/home/widgets/song_tile.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gap/gap.dart';
+import '../../config/routes/app_routes.dart';
+import '../../config/theme/app_colors.dart';
+import '../../config/theme/app_typography.dart';
+import '../../core/enums/filter_type.dart';
+import '../../core/widgets/delete_confirm_bottom_sheet.dart';
+import '../../core/widgets/filter_chips_bar.dart';
+import '../../core/widgets/shimmer_card.dart';
+import '../../core/widgets/song_tile.dart';
+import '../../data/models/song_model.dart';
+import '../../logic/mock/mock_data.dart';
+import 'widgets/home_app_bar.dart';
+import 'widgets/home_search_bar.dart';
 
-class HomeScreen extends StatelessWidget {
-  HomeScreen({super.key});
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
 
-  final _playerController = Get.find<PlayerController>();
-  final _adController = Get.find<AdController>();
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final TextEditingController _searchController = TextEditingController();
+  bool _isSearchActive = false;
+  bool _isLoading = false;
+  SongFilterType _selectedFilter = SongFilterType.all;
+  late List<SongModel> _songs;
+
+  @override
+  void initState() {
+    super.initState();
+    _songs = List.from(MockData.songs);
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _toggleSearch() {
+    setState(() {
+      _isSearchActive = !_isSearchActive;
+      if (!_isSearchActive) {
+        _searchController.clear();
+      }
+    });
+  }
+
+  void _toggleLoading() {
+    setState(() => _isLoading = !_isLoading);
+  }
+
+  void _handleFilterChange(SongFilterType filter) {
+    setState(() {
+      _selectedFilter = filter;
+      _applyFilter();
+    });
+  }
+
+  void _applyFilter() {
+    List<SongModel> list = List.from(MockData.songs);
+    switch (_selectedFilter) {
+      case SongFilterType.all:
+        break;
+      case SongFilterType.recentlyAdded:
+        list = list.reversed.toList();
+        break;
+      case SongFilterType.artist:
+        list.sort((a, b) => a.artist.compareTo(b.artist));
+        break;
+      case SongFilterType.album:
+        list.sort((a, b) => a.album.compareTo(b.album));
+        break;
+      case SongFilterType.duration:
+        list.sort((a, b) => b.durationInSeconds.compareTo(a.durationInSeconds));
+        break;
+    }
+    _songs = list;
+  }
+
+  void _toggleFavorite(int index) {
+    setState(() {
+      _songs[index] = _songs[index].copyWith(
+        isFavorite: !_songs[index].isFavorite,
+      );
+    });
+  }
+
+  void _confirmDeleteSong(SongModel song, int index) {
+    DeleteConfirmBottomSheet.show(
+      context,
+      title: 'Remove Song',
+      message: 'Are you sure you want to remove "${song.title}" from your library?',
+      confirmLabel: 'Remove',
+      onConfirm: () {
+        setState(() {
+          _songs.removeAt(index);
+        });
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      label: 'Home Screen',
-      child: Scaffold(
-        appBar: const HomeScreenAppbar(),
-        body: Obx(() {
-          if (_playerController.isSongsLoading.value) {
-            return Center(
-              child: LoadingAnimationWidget.fourRotatingDots(
-                size: 36,
-                color: Theme.of(context).primaryColor,
-              ),
-            );
-          }
+    final theme = Theme.of(context);
+    final textSecondary =
+        theme.textTheme.bodyMedium?.color ?? AppColors.darkTextSecondary;
 
-          return RefreshIndicator(
-            onRefresh: _playerController.getSongs,
-            child: Column(
+    final filteredSongs = _songs.where((song) {
+      final query = _searchController.text.trim().toLowerCase();
+      if (query.isEmpty) return true;
+      return song.title.toLowerCase().contains(query) ||
+          song.artist.toLowerCase().contains(query) ||
+          song.album.toLowerCase().contains(query);
+    }).toList();
+
+    return Scaffold(
+      appBar: HomeAppBar(
+        isSearchActive: _isSearchActive,
+        isLoading: _isLoading,
+        onSearchToggle: _toggleSearch,
+        onToggleLoading: _toggleLoading,
+      ),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_isSearchActive)
+            HomeSearchBar(
+              controller: _searchController,
+              onChanged: (_) => setState(() {}),
+              onClear: () => setState(() => _searchController.clear()),
+            ),
+          Gap(4.h),
+          FilterChipsBar(
+            selectedFilter: _selectedFilter,
+            onFilterSelected: _handleFilterChange,
+          ),
+          Gap(12.h),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 20.w),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Expanded(
-                  child: ListView.builder(
-                    itemCount: _playerController.songs.length,
-                    itemBuilder: (context, index) =>
-                        SongTile(song: _playerController.songs[index]),
+                  child: Text(
+                    'All Tracks (${filteredSongs.length})',
+                    style: AppTypography.labelLarge(textSecondary),
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                Obx(() {
-                  final homeScreenBannerAd =
-                      _adController.homeScreenBannerAd.value;
-                  final homeScreenBannerAdLoaded =
-                      _adController.homeScreenBannerAdLoaded.value;
-                  if (homeScreenBannerAdLoaded && homeScreenBannerAd != null) {
-                    return SizedBox(
-                      height: 50,
-                      child: AdWidget(ad: homeScreenBannerAd),
-                    );
-                  }
-                  return const SizedBox();
-                }),
-                SelectedSongTile(),
+                Text(
+                  'Sorted by ${_selectedFilter.label}',
+                  style: AppTypography.labelSmall(theme.primaryColor),
+                ),
               ],
             ),
-          );
-        }),
+          ),
+          Gap(8.h),
+          Expanded(
+            child: _isLoading
+                ? ListView.builder(
+                    padding: EdgeInsets.symmetric(horizontal: 16.w),
+                    itemCount: 8,
+                    itemBuilder: (_, _) => const ShimmerCard.songTile(),
+                  )
+                : filteredSongs.isEmpty
+                    ? Center(
+                        child: Text(
+                          'No songs match your search',
+                          style: AppTypography.bodyMedium(textSecondary),
+                        ),
+                      )
+                    : ListView.builder(
+                        padding: EdgeInsets.symmetric(horizontal: 16.w),
+                        itemCount: filteredSongs.length,
+                        itemBuilder: (context, index) {
+                          final song = filteredSongs[index];
+                          return SongTile(
+                            song: song,
+                            onTap: () => context.goToSongDetails(song),
+                            onFavoriteToggle: () => _toggleFavorite(index),
+                            onDelete: () => _confirmDeleteSong(song, index),
+                          );
+                        },
+                      ),
+          ),
+        ],
       ),
     );
   }
