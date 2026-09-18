@@ -6,6 +6,7 @@ import 'config/routes/app_router.dart';
 import 'config/theme/app_theme.dart';
 import 'core/constants/app_constants.dart';
 import 'core/utils/di_injector.dart';
+import 'logic/audio/audio_library_cubit.dart';
 import 'logic/theme/theme_cubit.dart';
 import 'logic/theme/theme_state.dart';
 
@@ -20,31 +21,36 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ScreenUtilInit(
-      designSize: const Size(390, 844),
-      minTextAdapt: true,
-      splitScreenMode: true,
-      builder: (context, child) {
-        return BlocBuilder<ThemeCubit, ThemeState>(
-          bloc: sl<ThemeCubit>(),
-          builder: (context, themeState) {
-            return MaterialApp.router(
-              title: AppConstants.appName,
-              debugShowCheckedModeBanner: false,
-              themeMode: themeState.themeMode,
-              theme: AppTheme.getTheme(
-                isDark: false,
-                primaryColor: themeState.primaryColor,
-              ),
-              darkTheme: AppTheme.getTheme(
-                isDark: true,
-                primaryColor: themeState.primaryColor,
-              ),
-              routerConfig: AppRouter.router,
-            );
-          },
-        );
-      },
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider<ThemeCubit>.value(value: sl<ThemeCubit>()),
+        BlocProvider<AudioLibraryCubit>.value(value: sl<AudioLibraryCubit>()),
+      ],
+      child: ScreenUtilInit(
+        designSize: const Size(390, 844),
+        minTextAdapt: true,
+        splitScreenMode: true,
+        builder: (context, child) {
+          return BlocBuilder<ThemeCubit, ThemeState>(
+            builder: (context, themeState) {
+              return MaterialApp.router(
+                title: AppConstants.appName,
+                debugShowCheckedModeBanner: false,
+                themeMode: themeState.themeMode,
+                theme: AppTheme.getTheme(
+                  isDark: false,
+                  primaryColor: themeState.primaryColor,
+                ),
+                darkTheme: AppTheme.getTheme(
+                  isDark: true,
+                  primaryColor: themeState.primaryColor,
+                ),
+                routerConfig: AppRouter.router,
+              );
+            },
+          );
+        },
+      ),
     );
   }
 }

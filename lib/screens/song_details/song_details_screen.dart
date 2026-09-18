@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
 import '../../config/routes/app_routes.dart';
 import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
+import '../../core/widgets/delete_confirm_bottom_sheet.dart';
 import '../../core/widgets/song_details_bottom_sheet.dart';
 import '../../data/models/song_model.dart';
-import '../../logic/mock/mock_data.dart';
+import '../../logic/audio/audio_library_cubit.dart';
 import 'widgets/song_album_art_view.dart';
 import 'widgets/song_player_controls.dart';
 import 'widgets/song_progress_bar.dart';
@@ -29,39 +31,55 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
   bool _isPlaying = true;
   bool _isShuffle = false;
   bool _isRepeat = false;
-  double _currentPosition = 84.0; // 01:24
+  double _currentPosition = 0.0;
 
   @override
   void initState() {
     super.initState();
-    _currentSong = widget.song ?? MockData.songs.first;
+    _currentSong = widget.song ??
+        const SongModel(
+          id: '0',
+          title: 'Unknown Track',
+          artist: 'Unknown Artist',
+          album: 'Device Storage',
+          duration: '00:00',
+          durationInSeconds: 0,
+          gradientColors: [Color(0xFF6366F1), Color(0xFFA855F7)],
+        );
+  }
+
+  List<SongModel> _getQueue() {
+    final cubitSongs = context.read<AudioLibraryCubit>().state.songs;
+    if (cubitSongs.isNotEmpty) return cubitSongs;
+    return [_currentSong];
   }
 
   void _onNext() {
-    final currentIndex =
-        MockData.songs.indexWhere((s) => s.id == _currentSong.id);
-    final nextIndex = (currentIndex + 1) % MockData.songs.length;
+    final queue = _getQueue();
+    final currentIndex = queue.indexWhere((s) => s.id == _currentSong.id);
+    final nextIndex = (currentIndex + 1) % queue.length;
     setState(() {
-      _currentSong = MockData.songs[nextIndex];
+      _currentSong = queue[nextIndex];
       _currentPosition = 0;
     });
   }
 
   void _onPrevious() {
-    final currentIndex =
-        MockData.songs.indexWhere((s) => s.id == _currentSong.id);
+    final queue = _getQueue();
+    final currentIndex = queue.indexWhere((s) => s.id == _currentSong.id);
     final prevIndex =
-        currentIndex <= 0 ? MockData.songs.length - 1 : currentIndex - 1;
+        currentIndex <= 0 ? queue.length - 1 : currentIndex - 1;
     setState(() {
-      _currentSong = MockData.songs[prevIndex];
+      _currentSong = queue[prevIndex];
       _currentPosition = 0;
     });
   }
 
   void _openQueueSheet() {
+    final queue = _getQueue();
     SongQueueSheet.show(
       context,
-      songs: MockData.songs,
+      songs: queue,
       currentSong: _currentSong,
       onSongSelected: (selectedSong) {
         setState(() {
@@ -69,6 +87,40 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
           _currentPosition = 0;
           _isPlaying = true;
         });
+      },
+    );
+  }
+
+  void _showInfoSheet() {
+    SongDetailsBottomSheet.show(
+      context,
+      song: _currentSong,
+      onRename: (newName) async {
+        final success = await context
+            .read<AudioLibraryCubit>()
+            .renameSong(_currentSong, newName);
+        if (success && mounted) {
+          setState(() {
+            _currentSong = _currentSong.copyWith(title: newName);
+          });
+        }
+      },
+      onDelete: () {
+        DeleteConfirmBottomSheet.show(
+          context,
+          title: 'Remove Audio File',
+          message:
+              'Are you sure you want to remove "${_currentSong.title}" from your device storage?',
+          confirmLabel: 'Delete',
+          onConfirm: () async {
+            final success = await context
+                .read<AudioLibraryCubit>()
+                .deleteSong(_currentSong);
+            if (success && mounted) {
+              context.popBack();
+            }
+          },
+        );
       },
     );
   }
@@ -90,7 +142,7 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
         title: Column(
           children: [
             Text(
-              'PLAYING FROM LIBRARY',
+              'PLAYING FROM STORAGE',
               style: AppTypography.labelSmall(textSecondary).copyWith(
                 letterSpacing: 1.2,
                 fontWeight: FontWeight.w600,
@@ -107,9 +159,8 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.info_outline_rounded),
-            tooltip: 'Audio Info',
-            onPressed: () =>
-                SongDetailsBottomSheet.show(context, _currentSong),
+            tooltip: 'Audio Info & Storage Details',
+            onPressed: _showInfoSheet,
           ),
           Gap(4.w),
         ],
@@ -162,6 +213,9 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
                         size: 28.sp,
                       ),
                       onPressed: () {
+                        context
+                            .read<AudioLibraryCubit>()
+                            .toggleFavorite(_currentSong);
                         setState(() {
                           _currentSong = _currentSong.copyWith(
                             isFavorite: !_currentSong.isFavorite,
@@ -175,7 +229,9 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
               Gap(16.h),
               SongProgressBar(
                 currentPosition: _currentPosition,
-                totalDuration: _currentSong.durationInSeconds.toDouble(),
+                totalDuration: _currentSong.durationInSeconds > 0
+                    ? _currentSong.durationInSeconds.toDouble()
+                    : 180.0,
                 onSeek: (val) => setState(() => _currentPosition = val),
               ),
               Gap(16.h),

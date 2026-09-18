@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
 import '../../config/routes/app_routes.dart';
@@ -9,7 +10,7 @@ import '../../core/widgets/delete_confirm_bottom_sheet.dart';
 import '../../core/widgets/filter_chips_bar.dart';
 import '../../core/widgets/song_tile.dart';
 import '../../data/models/song_model.dart';
-import '../../logic/mock/mock_data.dart';
+import '../../logic/audio/audio_library_cubit.dart';
 import 'widgets/saved_empty_state.dart';
 
 class SavedScreen extends StatefulWidget {
@@ -21,28 +22,18 @@ class SavedScreen extends StatefulWidget {
 
 class _SavedScreenState extends State<SavedScreen> {
   SongFilterType _selectedFilter = SongFilterType.all;
-  late List<SongModel> _favoriteSongs;
-
-  @override
-  void initState() {
-    super.initState();
-    _favoriteSongs = List.from(MockData.favoriteSongs);
-  }
 
   void _handleFilterChange(SongFilterType filter) {
-    setState(() {
-      _selectedFilter = filter;
-      _applyFilter();
-    });
+    setState(() => _selectedFilter = filter);
   }
 
-  void _applyFilter() {
-    List<SongModel> list = List.from(MockData.favoriteSongs);
+  List<SongModel> _getFilteredFavorites(List<SongModel> favorites) {
+    final list = List<SongModel>.from(favorites);
     switch (_selectedFilter) {
       case SongFilterType.all:
         break;
       case SongFilterType.recentlyAdded:
-        list = list.reversed.toList();
+        list.sort((a, b) => (b.dateAdded ?? 0).compareTo(a.dateAdded ?? 0));
         break;
       case SongFilterType.artist:
         list.sort((a, b) => a.artist.compareTo(b.artist));
@@ -54,20 +45,17 @@ class _SavedScreenState extends State<SavedScreen> {
         list.sort((a, b) => b.durationInSeconds.compareTo(a.durationInSeconds));
         break;
     }
-    _favoriteSongs = list;
+    return list;
   }
 
-  void _removeFromFavorites(int index) {
-    final song = _favoriteSongs[index];
+  void _removeFromFavorites(SongModel song) {
     DeleteConfirmBottomSheet.show(
       context,
       title: 'Remove Favorite',
       message: 'Remove "${song.title}" from your saved favorites?',
       confirmLabel: 'Remove',
       onConfirm: () {
-        setState(() {
-          _favoriteSongs.removeAt(index);
-        });
+        context.read<AudioLibraryCubit>().toggleFavorite(song);
       },
     );
   }
@@ -79,6 +67,10 @@ class _SavedScreenState extends State<SavedScreen> {
         theme.textTheme.bodyLarge?.color ?? AppColors.darkTextPrimary;
     final textSecondary =
         theme.textTheme.bodyMedium?.color ?? AppColors.darkTextSecondary;
+
+    final allSongs = context.watch<AudioLibraryCubit>().state.songs;
+    final favoriteSongs = allSongs.where((s) => s.isFavorite).toList();
+    final displayedFavorites = _getFilteredFavorites(favoriteSongs);
 
     return Scaffold(
       appBar: AppBar(
@@ -104,7 +96,7 @@ class _SavedScreenState extends State<SavedScreen> {
           ],
         ),
       ),
-      body: _favoriteSongs.isEmpty
+      body: displayedFavorites.isEmpty
           ? const SavedEmptyState()
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -122,7 +114,7 @@ class _SavedScreenState extends State<SavedScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          'Liked Songs (${_favoriteSongs.length})',
+                          'Liked Songs (${displayedFavorites.length})',
                           style: AppTypography.labelLarge(textSecondary),
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -138,14 +130,14 @@ class _SavedScreenState extends State<SavedScreen> {
                 Expanded(
                   child: ListView.builder(
                     padding: EdgeInsets.symmetric(horizontal: 16.w),
-                    itemCount: _favoriteSongs.length,
+                    itemCount: displayedFavorites.length,
                     itemBuilder: (context, index) {
-                      final song = _favoriteSongs[index];
+                      final song = displayedFavorites[index];
                       return SongTile(
                         song: song,
                         onTap: () => context.goToSongDetails(song),
-                        onFavoriteToggle: () => _removeFromFavorites(index),
-                        onDelete: () => _removeFromFavorites(index),
+                        onFavoriteToggle: () => _removeFromFavorites(song),
+                        onDelete: () => _removeFromFavorites(song),
                       );
                     },
                   ),

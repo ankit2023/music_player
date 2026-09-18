@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
 import '../../../config/routes/app_routes.dart';
 import '../../../config/theme/app_colors.dart';
 import '../../../config/theme/app_typography.dart';
 import '../../../data/models/song_model.dart';
-import '../../../logic/mock/mock_data.dart';
+import '../../../logic/audio/audio_library_cubit.dart';
 
 class MiniPlayerBar extends StatefulWidget {
   final SongModel? song;
@@ -29,7 +30,13 @@ class _MiniPlayerBarState extends State<MiniPlayerBar> {
         theme.textTheme.bodyLarge?.color ?? AppColors.darkTextPrimary;
     final textSecondary =
         theme.textTheme.bodyMedium?.color ?? AppColors.darkTextSecondary;
-    final currentSong = widget.song ?? MockData.songs.first;
+
+    final librarySongs = context.watch<AudioLibraryCubit>().state.songs;
+    final currentSong = widget.song ?? (librarySongs.isNotEmpty ? librarySongs.first : null);
+
+    if (currentSong == null) {
+      return const SizedBox.shrink();
+    }
 
     return GestureDetector(
       onTap: () => context.goToSongDetails(currentSong),

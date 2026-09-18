@@ -4,23 +4,38 @@ import 'package:gap/gap.dart';
 import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
 import '../../data/models/song_model.dart';
+import 'rename_song_dialog.dart';
 
 class SongDetailsBottomSheet extends StatelessWidget {
   final SongModel song;
+  final Function(String newName)? onRename;
+  final VoidCallback? onDelete;
 
   const SongDetailsBottomSheet({
     super.key,
     required this.song,
+    this.onRename,
+    this.onDelete,
   });
 
-  static Future<void> show(BuildContext context, SongModel song) {
+  static Future<void> show(
+    BuildContext context, {
+    required SongModel song,
+    Function(String newName)? onRename,
+    VoidCallback? onDelete,
+  }) {
     return showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Theme.of(context).cardColor,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
       ),
-      builder: (_) => SongDetailsBottomSheet(song: song),
+      builder: (_) => SongDetailsBottomSheet(
+        song: song,
+        onRename: onRename,
+        onDelete: onDelete,
+      ),
     );
   }
 
@@ -92,9 +107,9 @@ class SongDetailsBottomSheet extends StatelessWidget {
                 ),
               ],
             ),
-            Gap(20.h),
+            Gap(16.h),
             Divider(color: theme.dividerColor),
-            Gap(12.h),
+            Gap(8.h),
             _MetadataRow(
               label: 'Duration',
               value: song.duration,
@@ -116,12 +131,67 @@ class SongDetailsBottomSheet extends StatelessWidget {
               icon: Icons.folder_open_rounded,
             ),
             _MetadataRow(
-              label: 'Location',
-              value: '${song.path}${song.title}.mp3',
+              label: 'Actual Path',
+              value: song.path.isNotEmpty ? song.path : 'N/A',
               icon: Icons.storage_rounded,
               isPath: true,
             ),
+            if (song.contentUri != null)
+              _MetadataRow(
+                label: 'Content URI',
+                value: song.contentUri!,
+                icon: Icons.link_rounded,
+                isPath: true,
+              ),
             Gap(16.h),
+            Row(
+              children: [
+                if (onRename != null)
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.drive_file_rename_outline_rounded, size: 18),
+                      label: const Text('Rename'),
+                      style: OutlinedButton.styleFrom(
+                        padding: EdgeInsets.symmetric(vertical: 12.h),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12.r),
+                        ),
+                      ),
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        RenameSongDialog.show(
+                          context,
+                          song: song,
+                          onConfirm: onRename!,
+                        );
+                      },
+                    ),
+                  ),
+                if (onRename != null && onDelete != null) Gap(12.w),
+                if (onDelete != null)
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.delete_outline_rounded,
+                          size: 18, color: AppColors.error),
+                      label: Text('Delete',
+                          style: TextStyle(color: AppColors.error)),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.error,
+                        side: const BorderSide(color: AppColors.error),
+                        padding: EdgeInsets.symmetric(vertical: 12.h),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12.r),
+                        ),
+                      ),
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        onDelete!();
+                      },
+                    ),
+                  ),
+              ],
+            ),
+            Gap(8.h),
           ],
         ),
       ),
@@ -151,7 +221,7 @@ class _MetadataRow extends StatelessWidget {
         theme.textTheme.bodyMedium?.color ?? AppColors.darkTextSecondary;
 
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: 8.h),
+      padding: EdgeInsets.symmetric(vertical: 6.h),
       child: Row(
         crossAxisAlignment:
             isPath ? CrossAxisAlignment.start : CrossAxisAlignment.center,
@@ -169,7 +239,7 @@ class _MetadataRow extends StatelessWidget {
               value,
               textAlign: TextAlign.end,
               style: AppTypography.labelMedium(textPrimary),
-              maxLines: isPath ? 2 : 1,
+              maxLines: isPath ? 3 : 1,
               overflow: TextOverflow.ellipsis,
             ),
           ),

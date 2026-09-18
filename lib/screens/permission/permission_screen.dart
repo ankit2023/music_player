@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
 import '../../config/routes/app_routes.dart';
+import '../../core/native/audio_query_channel.dart';
+import '../../core/utils/di_injector.dart';
+import '../../data/repositories/audio_repository.dart';
+import '../../logic/audio/audio_library_cubit.dart';
 import 'widgets/permission_card.dart';
 import 'widgets/permission_header.dart';
 
@@ -13,9 +18,115 @@ class PermissionScreen extends StatefulWidget {
 }
 
 class _PermissionScreenState extends State<PermissionScreen> {
-  bool _audioGranted = true;
+  bool _audioGranted = false;
   bool _notificationsGranted = false;
   bool _batteryGranted = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkInitialPermissions();
+  }
+
+  Future<void> _checkInitialPermissions() async {
+    final repo = sl<AudioRepository>();
+    final status = await repo.checkPermission();
+    if (mounted) {
+      setState(() {
+        _audioGranted = (status == AudioPermissionStatus.granted);
+      });
+      if (_audioGranted) {
+        context.read<AudioLibraryCubit>().loadLibrary();
+      }
+    }
+  }
+
+  Future<void> _toggleAudioPermission() async {
+    final repo = sl<AudioRepository>();
+    if (_audioGranted) {
+      // Already granted; open settings to manage
+      await repo.openAppSettings();
+      await _checkInitialPermissions();
+    } else {
+      final status = await repo.requestPermission();
+      if (status == AudioPermissionStatus.granted) {
+        if (mounted) {
+          setState(() => _audioGranted = true);
+          await context.read<AudioLibraryCubit>().loadLibrary();
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Audio storage permission granted!'),
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          }
+        }
+      } else if (status == AudioPermissionStatus.permanentlyDenied) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: const Text(
+                'Permission permanently denied. Please grant permission in App Settings.',
+              ),
+              action: SnackBarAction(
+                label: 'Settings',
+                onPressed: () => repo.openAppSettings(),
+              ),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      } else {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Audio storage permission was not granted.'),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      }
+    }
+  }
+
+  Future<void> _onContinue() async {
+    final repo = sl<AudioRepository>();
+    if (!_audioGranted) {
+      final status = await repo.requestPermission();
+      if (status == AudioPermissionStatus.granted) {
+        if (mounted) {
+          setState(() => _audioGranted = true);
+          await context.read<AudioLibraryCubit>().loadLibrary();
+          if (mounted) {
+            context.goToHome();
+          }
+        }
+      } else {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: const Text(
+                'Audio storage permission is required to browse and play your music files.',
+              ),
+              action: status == AudioPermissionStatus.permanentlyDenied
+                  ? SnackBarAction(
+                      label: 'Settings',
+                      onPressed: () => repo.openAppSettings(),
+                    )
+                  : null,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      }
+    } else {
+      await context.read<AudioLibraryCubit>().loadLibrary();
+      if (mounted) {
+        context.goToHome();
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -40,11 +151,10 @@ class _PermissionScreenState extends State<PermissionScreen> {
                     PermissionCard(
                       title: 'Audio & Media Files',
                       description:
-                          'Required to scan your device storage for local songs, playlists, and album metadata.',
+                          'Required to scan your device storage for local songs, playlists, and album metadata via Android MediaStore.',
                       icon: Icons.audio_file_rounded,
                       isGranted: _audioGranted,
-                      onToggle: () =>
-                          setState(() => _audioGranted = !_audioGranted),
+                      onToggle: _toggleAudioPermission,
                     ),
                     PermissionCard(
                       title: 'Playback Notifications',
@@ -70,8 +180,10 @@ class _PermissionScreenState extends State<PermissionScreen> {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: () => context.goToHome(),
-                  child: const Text('Continue to SoundWave'),
+                  onPressed: _onContinue,
+                  child: Text(_audioGranted
+                      ? 'Continue to SoundWave'
+                      : 'Grant Permission & Continue'),
                 ),
               ),
               Gap(16.h),

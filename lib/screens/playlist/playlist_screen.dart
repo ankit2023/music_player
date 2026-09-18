@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
 import '../../config/routes/app_routes.dart';
@@ -10,7 +11,7 @@ import '../../core/widgets/playlist_create_bottom_sheet.dart';
 import '../../core/widgets/playlist_tile.dart';
 import '../../core/widgets/shimmer_card.dart';
 import '../../data/models/playlist_model.dart';
-import '../../logic/mock/mock_data.dart';
+import '../../logic/audio/audio_library_cubit.dart';
 
 class PlaylistScreen extends StatefulWidget {
   const PlaylistScreen({super.key});
@@ -21,19 +22,36 @@ class PlaylistScreen extends StatefulWidget {
 
 class _PlaylistScreenState extends State<PlaylistScreen> {
   SongFilterType _selectedFilter = SongFilterType.all;
-  bool _isLoading = false;
-  late List<PlaylistModel> _playlists;
+  final bool _isLoading = false;
+  final List<PlaylistModel> _playlists = [];
+  bool _initialized = false;
 
   @override
-  void initState() {
-    super.initState();
-    _playlists = List.from(MockData.playlists);
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initialized) {
+      _initialized = true;
+      final songs = context.read<AudioLibraryCubit>().state.songs;
+      if (songs.isNotEmpty) {
+        _playlists.add(
+          PlaylistModel(
+            id: 'p_all',
+            name: 'Device Library',
+            description: 'All audio tracks scanned from device storage.',
+            gradientColors: const [Color(0xFF6366F1), Color(0xFFA855F7)],
+            icon: Icons.graphic_eq_rounded,
+            songs: songs,
+          ),
+        );
+      }
+    }
   }
 
   void _openCreateBottomSheet() {
     PlaylistCreateBottomSheet.show(
       context,
       onCreate: (name, colors) {
+        final songs = context.read<AudioLibraryCubit>().state.songs;
         setState(() {
           _playlists.insert(
             0,
@@ -43,7 +61,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
               description: 'Custom playlist created by you.',
               gradientColors: colors,
               icon: Icons.album_rounded,
-              songs: [MockData.songs.first, MockData.songs[1]],
+              songs: songs.take(10).toList(),
             ),
           );
         });
@@ -94,15 +112,6 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
         actions: [
           IconButton(
             icon: Icon(
-              _isLoading ? Icons.hourglass_top_rounded : Icons.auto_awesome_rounded,
-              color: _isLoading ? theme.primaryColor : textPrimary,
-              size: 22.sp,
-            ),
-            tooltip: 'Toggle Shimmer Preview',
-            onPressed: () => setState(() => _isLoading = !_isLoading),
-          ),
-          IconButton(
-            icon: Icon(
               Icons.add_circle_outline_rounded,
               color: theme.primaryColor,
               size: 26.sp,
@@ -146,21 +155,44 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
             child: _isLoading
                 ? ListView.builder(
                     padding: EdgeInsets.symmetric(horizontal: 16.w),
-                    itemCount: 5,
+                    itemCount: 3,
                     itemBuilder: (_, _) =>
                         const ShimmerCard.playlistTile(),
                   )
-                : ListView.builder(
-                    padding: EdgeInsets.symmetric(horizontal: 16.w),
-                    itemCount: _playlists.length,
-                    itemBuilder: (context, index) {
-                      final playlist = _playlists[index];
-                      return PlaylistTile(
-                        playlist: playlist,
-                        onTap: () => context.goToPlaylistSongs(playlist),
-                      );
-                    },
-                  ),
+                : _playlists.isEmpty
+                    ? Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.playlist_add_rounded,
+                              size: 64.sp,
+                              color: textSecondary.withValues(alpha: 0.5),
+                            ),
+                            Gap(12.h),
+                            Text(
+                              'No playlists created yet',
+                              style: AppTypography.titleMedium(textPrimary),
+                            ),
+                            Gap(6.h),
+                            Text(
+                              'Tap the + icon above to create your first playlist.',
+                              style: AppTypography.bodySmall(textSecondary),
+                            ),
+                          ],
+                        ),
+                      )
+                    : ListView.builder(
+                        padding: EdgeInsets.symmetric(horizontal: 16.w),
+                        itemCount: _playlists.length,
+                        itemBuilder: (context, index) {
+                          final playlist = _playlists[index];
+                          return PlaylistTile(
+                            playlist: playlist,
+                            onTap: () => context.goToPlaylistSongs(playlist),
+                          );
+                        },
+                      ),
           ),
         ],
       ),

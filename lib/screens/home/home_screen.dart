@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
 import '../../config/routes/app_routes.dart';
 import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
-import '../../core/enums/filter_type.dart';
 import '../../core/widgets/delete_confirm_bottom_sheet.dart';
 import '../../core/widgets/filter_chips_bar.dart';
 import '../../core/widgets/shimmer_card.dart';
 import '../../core/widgets/song_tile.dart';
 import '../../data/models/song_model.dart';
-import '../../logic/mock/mock_data.dart';
+import '../../logic/audio/audio_library_cubit.dart';
+import '../../logic/audio/audio_library_state.dart';
 import 'widgets/home_app_bar.dart';
 import 'widgets/home_search_bar.dart';
 
@@ -24,14 +25,14 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _searchController = TextEditingController();
   bool _isSearchActive = false;
-  bool _isLoading = false;
-  SongFilterType _selectedFilter = SongFilterType.all;
-  late List<SongModel> _songs;
 
   @override
   void initState() {
     super.initState();
-    _songs = List.from(MockData.songs);
+    final cubit = context.read<AudioLibraryCubit>();
+    if (cubit.state.status == AudioLibraryStatus.initial) {
+      cubit.loadLibrary();
+    }
   }
 
   @override
@@ -45,60 +46,20 @@ class _HomeScreenState extends State<HomeScreen> {
       _isSearchActive = !_isSearchActive;
       if (!_isSearchActive) {
         _searchController.clear();
+        context.read<AudioLibraryCubit>().search('');
       }
     });
   }
 
-  void _toggleLoading() {
-    setState(() => _isLoading = !_isLoading);
-  }
-
-  void _handleFilterChange(SongFilterType filter) {
-    setState(() {
-      _selectedFilter = filter;
-      _applyFilter();
-    });
-  }
-
-  void _applyFilter() {
-    List<SongModel> list = List.from(MockData.songs);
-    switch (_selectedFilter) {
-      case SongFilterType.all:
-        break;
-      case SongFilterType.recentlyAdded:
-        list = list.reversed.toList();
-        break;
-      case SongFilterType.artist:
-        list.sort((a, b) => a.artist.compareTo(b.artist));
-        break;
-      case SongFilterType.album:
-        list.sort((a, b) => a.album.compareTo(b.album));
-        break;
-      case SongFilterType.duration:
-        list.sort((a, b) => b.durationInSeconds.compareTo(a.durationInSeconds));
-        break;
-    }
-    _songs = list;
-  }
-
-  void _toggleFavorite(int index) {
-    setState(() {
-      _songs[index] = _songs[index].copyWith(
-        isFavorite: !_songs[index].isFavorite,
-      );
-    });
-  }
-
-  void _confirmDeleteSong(SongModel song, int index) {
+  void _confirmDeleteSong(SongModel song) {
     DeleteConfirmBottomSheet.show(
       context,
-      title: 'Remove Song',
-      message: 'Are you sure you want to remove "${song.title}" from your library?',
-      confirmLabel: 'Remove',
+      title: 'Remove Audio File',
+      message:
+          'Are you sure you want to remove "${song.title}" from your device storage?',
+      confirmLabel: 'Delete',
       onConfirm: () {
-        setState(() {
-          _songs.removeAt(index);
-        });
+        context.read<AudioLibraryCubit>().deleteSong(song);
       },
     );
   }
@@ -108,86 +69,274 @@ class _HomeScreenState extends State<HomeScreen> {
     final theme = Theme.of(context);
     final textSecondary =
         theme.textTheme.bodyMedium?.color ?? AppColors.darkTextSecondary;
+    final textPrimary =
+        theme.textTheme.bodyLarge?.color ?? AppColors.darkTextPrimary;
 
-    final filteredSongs = _songs.where((song) {
-      final query = _searchController.text.trim().toLowerCase();
-      if (query.isEmpty) return true;
-      return song.title.toLowerCase().contains(query) ||
-          song.artist.toLowerCase().contains(query) ||
-          song.album.toLowerCase().contains(query);
-    }).toList();
+    return BlocConsumer<AudioLibraryCubit, AudioLibraryState>(
+      listener: (context, state) {
+        if (state.errorMessage != null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(state.errorMessage!),
+              backgroundColor: AppColors.error,
+              behavior: SnackBarBehavior.floating,
+              action: state.isPermanentlyDenied
+                  ? SnackBarAction(
+                      label: 'Settings',
+                      textColor: Colors.white,
+                      onPressed: () =>
+                          context.read<AudioLibraryCubit>().openSettings(),
+                    )
+                  : null,
+            ),
+          );
+          context.read<AudioLibraryCubit>().clearMessages();
+        }
 
-    return Scaffold(
-      appBar: HomeAppBar(
-        isSearchActive: _isSearchActive,
-        isLoading: _isLoading,
-        onSearchToggle: _toggleSearch,
-        onToggleLoading: _toggleLoading,
-      ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (_isSearchActive)
-            HomeSearchBar(
-              controller: _searchController,
-              onChanged: (_) => setState(() {}),
-              onClear: () => setState(() => _searchController.clear()),
+        if (state.userMessage != null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(state.userMessage!),
+              backgroundColor: theme.primaryColor,
+              behavior: SnackBarBehavior.floating,
             ),
-          Gap(4.h),
-          FilterChipsBar(
-            selectedFilter: _selectedFilter,
-            onFilterSelected: _handleFilterChange,
+          );
+          context.read<AudioLibraryCubit>().clearMessages();
+        }
+      },
+      builder: (context, state) {
+        final cubit = context.read<AudioLibraryCubit>();
+        final songs = state.filteredSongs;
+
+        return Scaffold(
+          appBar: HomeAppBar(
+            isSearchActive: _isSearchActive,
+            isLoading: state.isLoading,
+            onSearchToggle: _toggleSearch,
+            onRefreshLibrary: () => cubit.loadLibrary(isRefresh: true),
           ),
-          Gap(12.h),
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: 20.w),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
-                    'All Tracks (${filteredSongs.length})',
-                    style: AppTypography.labelLarge(textSecondary),
-                    overflow: TextOverflow.ellipsis,
-                  ),
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (_isSearchActive)
+                HomeSearchBar(
+                  controller: _searchController,
+                  onChanged: (query) => cubit.search(query),
+                  onClear: () {
+                    _searchController.clear();
+                    cubit.search('');
+                  },
                 ),
-                Text(
-                  'Sorted by ${_selectedFilter.label}',
-                  style: AppTypography.labelSmall(theme.primaryColor),
+              Gap(4.h),
+              FilterChipsBar(
+                selectedFilter: state.filter,
+                onFilterSelected: (filter) => cubit.changeFilter(filter),
+              ),
+              Gap(12.h),
+
+              // Header Row
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: 20.w),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'All Tracks (${songs.length})',
+                        style: AppTypography.labelLarge(textSecondary),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    Text(
+                      'Sorted by ${state.filter.label}',
+                      style: AppTypography.labelSmall(theme.primaryColor),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-          Gap(8.h),
-          Expanded(
-            child: _isLoading
-                ? ListView.builder(
-                    padding: EdgeInsets.symmetric(horizontal: 16.w),
-                    itemCount: 8,
-                    itemBuilder: (_, _) => const ShimmerCard.songTile(),
-                  )
-                : filteredSongs.isEmpty
-                    ? Center(
-                        child: Text(
-                          'No songs match your search',
-                          style: AppTypography.bodyMedium(textSecondary),
-                        ),
-                      )
-                    : ListView.builder(
+              ),
+              Gap(8.h),
+
+              // Body content
+              Expanded(
+                child: Builder(
+                  builder: (context) {
+                    // Permission Banner
+                    if (state.isPermissionRequired) {
+                      return _buildPermissionRequiredView(
+                        context,
+                        theme,
+                        textPrimary,
+                        textSecondary,
+                        isPermanentlyDenied: state.isPermanentlyDenied,
+                      );
+                    }
+
+                    // Loading Shimmer
+                    if (state.isLoading) {
+                      return ListView.builder(
                         padding: EdgeInsets.symmetric(horizontal: 16.w),
-                        itemCount: filteredSongs.length,
+                        itemCount: 8,
+                        itemBuilder: (_, _) => const ShimmerCard.songTile(),
+                      );
+                    }
+
+                    // Empty View
+                    if (songs.isEmpty) {
+                      return _buildEmptyView(
+                        theme,
+                        textPrimary,
+                        textSecondary,
+                        isSearching: state.searchQuery.isNotEmpty,
+                      );
+                    }
+
+                    // Songs List with Pull-to-refresh
+                    return RefreshIndicator(
+                      onRefresh: () => cubit.loadLibrary(isRefresh: true),
+                      color: theme.primaryColor,
+                      child: ListView.builder(
+                        padding: EdgeInsets.symmetric(horizontal: 16.w),
+                        itemCount: songs.length,
+                        physics: const AlwaysScrollableScrollPhysics(
+                          parent: BouncingScrollPhysics(),
+                        ),
                         itemBuilder: (context, index) {
-                          final song = filteredSongs[index];
+                          final song = songs[index];
                           return SongTile(
                             song: song,
                             onTap: () => context.goToSongDetails(song),
-                            onFavoriteToggle: () => _toggleFavorite(index),
-                            onDelete: () => _confirmDeleteSong(song, index),
+                            onFavoriteToggle: () => cubit.toggleFavorite(song),
+                            onRename: (newName) =>
+                                cubit.renameSong(song, newName),
+                            onDelete: () => _confirmDeleteSong(song),
                           );
                         },
                       ),
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
-        ],
+        );
+      },
+    );
+  }
+
+  Widget _buildPermissionRequiredView(
+    BuildContext context,
+    ThemeData theme,
+    Color textPrimary,
+    Color textSecondary, {
+    required bool isPermanentlyDenied,
+  }) {
+    final cubit = context.read<AudioLibraryCubit>();
+
+    return Center(
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 32.w),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              padding: EdgeInsets.all(20.r),
+              decoration: BoxDecoration(
+                color: theme.primaryColor.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.folder_shared_rounded,
+                size: 56.sp,
+                color: theme.primaryColor,
+              ),
+            ),
+            Gap(20.h),
+            Text(
+              'Permission Required',
+              style: AppTypography.titleLarge(textPrimary),
+              textAlign: TextAlign.center,
+            ),
+            Gap(8.h),
+            Text(
+              isPermanentlyDenied
+                  ? 'Access to audio files has been permanently denied. Please grant permission in your system settings to browse local music.'
+                  : 'SoundWave needs permission to read audio files and metadata from your device storage.',
+              style: AppTypography.bodyMedium(textSecondary),
+              textAlign: TextAlign.center,
+            ),
+            Gap(24.h),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                icon: Icon(
+                  isPermanentlyDenied
+                      ? Icons.settings_rounded
+                      : Icons.lock_open_rounded,
+                  size: 20.sp,
+                ),
+                label: Text(
+                  isPermanentlyDenied ? 'Open App Settings' : 'Grant Permission',
+                ),
+                onPressed: () {
+                  if (isPermanentlyDenied) {
+                    cubit.openSettings();
+                  } else {
+                    cubit.requestPermissionAndLoad();
+                  }
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyView(
+    ThemeData theme,
+    Color textPrimary,
+    Color textSecondary, {
+    required bool isSearching,
+  }) {
+    return Center(
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 32.w),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              isSearching
+                  ? Icons.search_off_rounded
+                  : Icons.music_off_outlined,
+              size: 64.sp,
+              color: textSecondary.withValues(alpha: 0.6),
+            ),
+            Gap(16.h),
+            Text(
+              isSearching
+                  ? 'No songs match your search'
+                  : 'No audio files found',
+              style: AppTypography.titleMedium(textPrimary),
+            ),
+            Gap(6.h),
+            Text(
+              isSearching
+                  ? 'Try searching by a different track title, artist, or album.'
+                  : 'No audio tracks found on internal or external storage (>= 5s duration).',
+              style: AppTypography.bodySmall(textSecondary),
+              textAlign: TextAlign.center,
+            ),
+            if (!isSearching) ...[
+              Gap(20.h),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Rescan Storage'),
+                onPressed: () =>
+                    context.read<AudioLibraryCubit>().loadLibrary(isRefresh: true),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

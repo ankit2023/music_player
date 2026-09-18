@@ -1,9 +1,16 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/layout/main_wrapper.dart';
+import '../../core/native/audio_query_channel.dart';
+import '../../core/utils/di_injector.dart';
 import '../../data/models/playlist_model.dart';
 import '../../data/models/song_model.dart';
+import '../../data/repositories/audio_repository.dart';
+import '../../data/services/preference_service.dart';
+import '../../logic/audio/audio_library_cubit.dart';
+import '../../logic/audio/audio_library_state.dart';
 import '../../screens/home/home_screen.dart';
 import '../../screens/onboarding/onboarding_screen.dart';
 import '../../screens/permission/permission_screen.dart';
@@ -18,10 +25,70 @@ final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>(
   debugLabel: 'root',
 );
 
+class GoRouterRefreshStream extends ChangeNotifier {
+  late final StreamSubscription<dynamic> _subscription;
+
+  GoRouterRefreshStream(Stream<dynamic> stream) {
+    notifyListeners();
+    _subscription = stream.asBroadcastStream().listen((_) => notifyListeners());
+  }
+
+  @override
+  void dispose() {
+    _subscription.cancel();
+    super.dispose();
+  }
+}
+
 abstract final class AppRouter {
   static final GoRouter router = GoRouter(
     navigatorKey: _rootNavigatorKey,
     initialLocation: AppRoute.home.path,
+    refreshListenable: GoRouterRefreshStream(sl<AudioLibraryCubit>().stream),
+    redirect: (BuildContext context, GoRouterState state) async {
+      final loc = state.matchedLocation;
+      final prefService = sl<PreferenceService>();
+      final isFirstTime = prefService.isFirstTime();
+
+      // 1. Onboarding check
+      if (isFirstTime) {
+        if (loc == AppRoute.onboarding.path) return null;
+        return AppRoute.onboarding.path;
+      }
+
+      // 2. Storage permission check
+      final cubit = sl<AudioLibraryCubit>();
+      final cubitStatus = cubit.state.status;
+
+      bool isGranted;
+      if (cubitStatus == AudioLibraryStatus.loaded) {
+        isGranted = true;
+      } else if (cubitStatus == AudioLibraryStatus.permissionRequired ||
+          cubitStatus == AudioLibraryStatus.permissionPermanentlyDenied) {
+        isGranted = false;
+      } else {
+        final perm = await sl<AudioRepository>().checkPermission();
+        isGranted = (perm == AudioPermissionStatus.granted);
+      }
+
+      final isAtPermission = (loc == AppRoute.permission.path);
+      final isAtOnboarding = (loc == AppRoute.onboarding.path);
+
+      if (!isGranted) {
+        // If permission is denied or not given, open permission screen
+        if (!isAtPermission) {
+          return AppRoute.permission.path;
+        }
+        return null;
+      }
+
+      // If permission is already granted, avoid remaining on permission/onboarding screens
+      if (isAtPermission || isAtOnboarding) {
+        return AppRoute.home.path;
+      }
+
+      return null;
+    },
     routes: [
       GoRoute(
         path: AppRoute.onboarding.path,

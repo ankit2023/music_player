@@ -6,7 +6,6 @@ import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
 import '../../core/widgets/song_tile.dart';
 import '../../data/models/playlist_model.dart';
-import '../../logic/mock/mock_data.dart';
 import 'widgets/playlist_action_buttons.dart';
 import 'widgets/playlist_header_banner.dart';
 
@@ -28,7 +27,15 @@ class _PlaylistSongsScreenState extends State<PlaylistSongsScreen> {
   @override
   void initState() {
     super.initState();
-    _playlist = widget.playlist ?? MockData.playlists.first;
+    _playlist = widget.playlist ??
+        const PlaylistModel(
+          id: 'p_empty',
+          name: 'Collection',
+          description: 'Custom collection of audio tracks.',
+          gradientColors: [Color(0xFF6366F1), Color(0xFFA855F7)],
+          icon: Icons.album_rounded,
+          songs: [],
+        );
   }
 
   @override
@@ -57,18 +64,19 @@ class _PlaylistSongsScreenState extends State<PlaylistSongsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 PlaylistHeaderBanner(playlist: _playlist),
-                PlaylistActionButtons(
-                  onPlayAll: () {
-                    if (_playlist.songs.isNotEmpty) {
-                      context.goToSongDetails(_playlist.songs.first);
-                    }
-                  },
-                  onShuffle: () {
-                    if (_playlist.songs.isNotEmpty) {
-                      context.goToSongDetails(_playlist.songs.last);
-                    }
-                  },
-                ),
+                if (_playlist.songs.isNotEmpty)
+                  PlaylistActionButtons(
+                    onPlayAll: () {
+                      if (_playlist.songs.isNotEmpty) {
+                        context.goToSongDetails(_playlist.songs.first);
+                      }
+                    },
+                    onShuffle: () {
+                      if (_playlist.songs.isNotEmpty) {
+                        context.goToSongDetails(_playlist.songs.last);
+                      }
+                    },
+                  ),
                 Gap(8.h),
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: 20.w),
@@ -81,31 +89,42 @@ class _PlaylistSongsScreenState extends State<PlaylistSongsScreen> {
               ],
             ),
           ),
-          SliverPadding(
-            padding: EdgeInsets.symmetric(horizontal: 16.w),
-            sliver: SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (context, index) {
-                  final song = _playlist.songs[index];
-                  return SongTile(
-                    song: song,
-                    onTap: () => context.goToSongDetails(song),
-                    onFavoriteToggle: () {
-                      setState(() {
-                        final updatedSong = song.copyWith(
-                          isFavorite: !song.isFavorite,
-                        );
-                        final updatedList = List.of(_playlist.songs);
-                        updatedList[index] = updatedSong;
-                        _playlist = _playlist.copyWith(songs: updatedList);
-                      });
-                    },
-                  );
-                },
-                childCount: _playlist.songCount,
+          if (_playlist.songs.isEmpty)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(
+                child: Text(
+                  'No tracks in this collection yet',
+                  style: AppTypography.bodyMedium(textSecondary),
+                ),
+              ),
+            )
+          else
+            SliverPadding(
+              padding: EdgeInsets.symmetric(horizontal: 16.w),
+              sliver: SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    final song = _playlist.songs[index];
+                    return SongTile(
+                      song: song,
+                      onTap: () => context.goToSongDetails(song),
+                      onFavoriteToggle: () {
+                        setState(() {
+                          final updatedSong = song.copyWith(
+                            isFavorite: !song.isFavorite,
+                          );
+                          final updatedList = List.of(_playlist.songs);
+                          updatedList[index] = updatedSong;
+                          _playlist = _playlist.copyWith(songs: updatedList);
+                        });
+                      },
+                    );
+                  },
+                  childCount: _playlist.songCount,
+                ),
               ),
             ),
-          ),
           SliverToBoxAdapter(
             child: Gap(30.h),
           ),

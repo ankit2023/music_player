@@ -3,7 +3,9 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
 import '../../config/routes/app_routes.dart';
 import '../../config/theme/app_typography.dart';
-import '../../logic/mock/mock_data.dart';
+import '../../core/utils/di_injector.dart';
+import '../../data/models/onboarding_step_model.dart';
+import '../../data/services/preference_service.dart';
 import 'widgets/onboarding_indicator.dart';
 import 'widgets/onboarding_page_item.dart';
 
@@ -16,6 +18,7 @@ class OnboardingScreen extends StatefulWidget {
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
   final PageController _pageController = PageController();
+  final List<OnboardingStepModel> _steps = OnboardingStepModel.defaultSteps;
   int _currentPage = 0;
 
   @override
@@ -24,28 +27,35 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     super.dispose();
   }
 
+  Future<void> _completeOnboarding() async {
+    await sl<PreferenceService>().setFirstTime(false);
+    if (mounted) {
+      context.goToPermission();
+    }
+  }
+
   void _onNext() {
-    if (_currentPage < MockData.onboardingSteps.length - 1) {
+    if (_currentPage < _steps.length - 1) {
       _pageController.nextPage(
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeInOut,
       );
     } else {
-      context.goToPermission();
+      _completeOnboarding();
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isLastPage = _currentPage == MockData.onboardingSteps.length - 1;
+    final isLastPage = _currentPage == _steps.length - 1;
 
     return Scaffold(
       appBar: AppBar(
         actions: [
           if (!isLastPage)
             TextButton(
-              onPressed: () => context.goToPermission(),
+              onPressed: _completeOnboarding,
               child: Text(
                 'Skip',
                 style: AppTypography.titleSmall(theme.colorScheme.onSurface),
@@ -60,18 +70,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             Expanded(
               child: PageView.builder(
                 controller: _pageController,
-                itemCount: MockData.onboardingSteps.length,
+                itemCount: _steps.length,
                 onPageChanged: (page) => setState(() => _currentPage = page),
                 itemBuilder: (context, index) {
                   return OnboardingPageItem(
-                    step: MockData.onboardingSteps[index],
+                    step: _steps[index],
                   );
                 },
               ),
             ),
             Gap(20.h),
             OnboardingIndicator(
-              count: MockData.onboardingSteps.length,
+              count: _steps.length,
               activeIndex: _currentPage,
               activeColor: theme.primaryColor,
             ),

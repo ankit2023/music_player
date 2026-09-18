@@ -4,6 +4,7 @@ import 'package:gap/gap.dart';
 import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
 import '../../data/models/song_model.dart';
+import 'rename_song_dialog.dart';
 import 'song_details_bottom_sheet.dart';
 
 class SongTile extends StatelessWidget {
@@ -11,6 +12,7 @@ class SongTile extends StatelessWidget {
   final bool isPlaying;
   final VoidCallback? onTap;
   final VoidCallback? onFavoriteToggle;
+  final Function(String newName)? onRename;
   final VoidCallback? onDelete;
 
   const SongTile({
@@ -19,6 +21,7 @@ class SongTile extends StatelessWidget {
     this.isPlaying = false,
     this.onTap,
     this.onFavoriteToggle,
+    this.onRename,
     this.onDelete,
   });
 
@@ -137,7 +140,20 @@ class SongTile extends StatelessWidget {
                 ),
                 onSelected: (value) {
                   if (value == 'info') {
-                    SongDetailsBottomSheet.show(context, song);
+                    SongDetailsBottomSheet.show(
+                      context,
+                      song: song,
+                      onRename: onRename,
+                      onDelete: onDelete,
+                    );
+                  } else if (value == 'rename') {
+                    if (onRename != null) {
+                      RenameSongDialog.show(
+                        context,
+                        song: song,
+                        onConfirm: onRename!,
+                      );
+                    }
                   } else if (value == 'delete') {
                     onDelete?.call();
                   }
@@ -155,6 +171,19 @@ class SongTile extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (onRename != null)
+                    PopupMenuItem(
+                      value: 'rename',
+                      child: Row(
+                        children: [
+                          Icon(Icons.drive_file_rename_outline_rounded,
+                              size: 18.sp, color: textPrimary),
+                          Gap(10.w),
+                          Text('Rename File',
+                              style: AppTypography.bodyMedium(textPrimary)),
+                        ],
+                      ),
+                    ),
                   if (onDelete != null)
                     PopupMenuItem(
                       value: 'delete',
@@ -163,7 +192,7 @@ class SongTile extends StatelessWidget {
                           Icon(Icons.delete_outline_rounded,
                               size: 18.sp, color: AppColors.error),
                           Gap(10.w),
-                          Text('Remove',
+                          Text('Remove from Device',
                               style: AppTypography.bodyMedium(AppColors.error)),
                         ],
                       ),
