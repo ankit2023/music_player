@@ -2,11 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
+
 import '../../config/routes/app_routes.dart';
 import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
-import '../../core/enums/filter_type.dart';
-import '../../core/widgets/filter_chips_bar.dart';
 import '../../core/widgets/playlist_create_bottom_sheet.dart';
 import '../../core/widgets/playlist_tile.dart';
 import '../../core/widgets/shimmer_card.dart';
@@ -21,7 +20,6 @@ class PlaylistScreen extends StatefulWidget {
 }
 
 class _PlaylistScreenState extends State<PlaylistScreen> {
-  SongFilterType _selectedFilter = SongFilterType.all;
   final bool _isLoading = false;
   final List<PlaylistModel> _playlists = [];
   bool _initialized = false;
@@ -69,10 +67,6 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     );
   }
 
-  void _handleFilterChange(SongFilterType filter) {
-    setState(() => _selectedFilter = filter);
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -103,10 +97,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
               ),
             ),
             Gap(10.w),
-            Text(
-              'Playlists',
-              style: AppTypography.titleLarge(textPrimary),
-            ),
+            Text('Playlists', style: AppTypography.titleLarge(textPrimary)),
           ],
         ),
         actions: [
@@ -122,80 +113,52 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
           Gap(6.w),
         ],
       ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Gap(4.h),
-          FilterChipsBar(
-            selectedFilter: _selectedFilter,
-            onFilterSelected: _handleFilterChange,
-          ),
-          Gap(12.h),
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: 20.w),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
-                    'Your Collections (${_playlists.length})',
-                    style: AppTypography.labelLarge(textSecondary),
-                    overflow: TextOverflow.ellipsis,
+      body: _isLoading
+          ? ListView.builder(
+              padding: EdgeInsets.symmetric(horizontal: 16.w),
+              itemCount: 3,
+              itemBuilder: (_, _) => const ShimmerCard.playlistTile(),
+            )
+          : _playlists.isEmpty
+          ? Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.playlist_add_rounded,
+                    size: 64.sp,
+                    color: textSecondary.withValues(alpha: 0.5),
                   ),
-                ),
-                Text(
-                  'Tap to view songs',
-                  style: AppTypography.labelSmall(theme.primaryColor),
-                ),
-              ],
+                  Gap(12.h),
+                  Text(
+                    'No playlists created yet',
+                    style: AppTypography.titleMedium(textPrimary),
+                  ),
+                  Gap(6.h),
+                  Text(
+                    'Tap the + icon above to create your first playlist.',
+                    style: AppTypography.bodySmall(textSecondary),
+                  ),
+                ],
+              ),
+            )
+          : RefreshIndicator(
+              onRefresh: () async {},
+              child: ListView.builder(
+                padding: EdgeInsets.symmetric(horizontal: 16.w),
+                itemCount: _playlists.length,
+                itemBuilder: (context, index) {
+                  final playlist = _playlists[index];
+                  return Padding(
+                    padding: EdgeInsets.only(bottom: 8.h),
+                    child: PlaylistTile(
+                      playlist: playlist,
+                      onTap: () => context.goToPlaylistSongs(playlist),
+                    ),
+                  );
+                },
+              ),
             ),
-          ),
-          Gap(8.h),
-          Expanded(
-            child: _isLoading
-                ? ListView.builder(
-                    padding: EdgeInsets.symmetric(horizontal: 16.w),
-                    itemCount: 3,
-                    itemBuilder: (_, _) =>
-                        const ShimmerCard.playlistTile(),
-                  )
-                : _playlists.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.playlist_add_rounded,
-                              size: 64.sp,
-                              color: textSecondary.withValues(alpha: 0.5),
-                            ),
-                            Gap(12.h),
-                            Text(
-                              'No playlists created yet',
-                              style: AppTypography.titleMedium(textPrimary),
-                            ),
-                            Gap(6.h),
-                            Text(
-                              'Tap the + icon above to create your first playlist.',
-                              style: AppTypography.bodySmall(textSecondary),
-                            ),
-                          ],
-                        ),
-                      )
-                    : ListView.builder(
-                        padding: EdgeInsets.symmetric(horizontal: 16.w),
-                        itemCount: _playlists.length,
-                        itemBuilder: (context, index) {
-                          final playlist = _playlists[index];
-                          return PlaylistTile(
-                            playlist: playlist,
-                            onTap: () => context.goToPlaylistSongs(playlist),
-                          );
-                        },
-                      ),
-          ),
-        ],
-      ),
     );
   }
 }

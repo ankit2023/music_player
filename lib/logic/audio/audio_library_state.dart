@@ -16,6 +16,7 @@ class AudioLibraryState extends Equatable {
   final List<SongModel> songs;
   final List<SongModel> filteredSongs;
   final SongFilterType filter;
+  final bool isAscending;
   final String searchQuery;
   final int minDurationSeconds;
   final String? errorMessage;
@@ -26,6 +27,7 @@ class AudioLibraryState extends Equatable {
     this.songs = const [],
     this.filteredSongs = const [],
     this.filter = SongFilterType.all,
+    this.isAscending = true,
     this.searchQuery = '',
     this.minDurationSeconds = 5,
     this.errorMessage,
@@ -44,6 +46,7 @@ class AudioLibraryState extends Equatable {
     List<SongModel>? songs,
     List<SongModel>? filteredSongs,
     SongFilterType? filter,
+    bool? isAscending,
     String? searchQuery,
     int? minDurationSeconds,
     String? errorMessage,
@@ -56,6 +59,7 @@ class AudioLibraryState extends Equatable {
       songs: songs ?? this.songs,
       filteredSongs: filteredSongs ?? this.filteredSongs,
       filter: filter ?? this.filter,
+      isAscending: isAscending ?? this.isAscending,
       searchQuery: searchQuery ?? this.searchQuery,
       minDurationSeconds: minDurationSeconds ?? this.minDurationSeconds,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
@@ -70,6 +74,7 @@ class AudioLibraryState extends Equatable {
         songs,
         filteredSongs,
         filter,
+        isAscending,
         searchQuery,
         minDurationSeconds,
         errorMessage,

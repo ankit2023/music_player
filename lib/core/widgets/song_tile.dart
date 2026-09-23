@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
+
 import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
 import '../../data/models/song_model.dart';
@@ -37,10 +38,8 @@ class SongTile extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16.r),
         child: Container(
-          padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
-          margin: EdgeInsets.symmetric(vertical: 4.h),
+          padding: EdgeInsets.fromLTRB(14.w, 10.h, 6.w, 10.h),
           decoration: BoxDecoration(
             color: isPlaying
                 ? theme.primaryColor.withValues(alpha: 0.1)
@@ -55,7 +54,6 @@ class SongTile extends StatelessWidget {
           ),
           child: Row(
             children: [
-              // Artwork / Gradient Icon
               Container(
                 width: 48.r,
                 height: 48.r,
@@ -76,14 +74,15 @@ class SongTile extends StatelessWidget {
                 ),
                 child: Center(
                   child: Icon(
-                    isPlaying ? Icons.equalizer_rounded : Icons.music_note_rounded,
+                    isPlaying
+                        ? Icons.equalizer_rounded
+                        : Icons.music_note_rounded,
                     color: Colors.white,
                     size: 24.sp,
                   ),
                 ),
               ),
               Gap(14.w),
-              // Song Info
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -99,7 +98,7 @@ class SongTile extends StatelessWidget {
                     ),
                     Gap(4.h),
                     Text(
-                      '${song.artist} • ${song.album}',
+                      '${song.duration}  |  ${song.artist}  |  ${song.album}',
                       style: AppTypography.bodySmall(textSecondary),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -107,102 +106,105 @@ class SongTile extends StatelessWidget {
                   ],
                 ),
               ),
-              Gap(8.w),
-              // Duration
-              Text(
-                song.duration,
-                style: AppTypography.labelSmall(textSecondary),
-              ),
-              Gap(6.w),
-              // Favorite Toggle
+              Gap(10.w),
               IconButton(
+                onPressed: onFavoriteToggle,
+                visualDensity: VisualDensity.compact,
                 icon: Icon(
-                  song.isFavorite
-                      ? Icons.favorite_rounded
-                      : Icons.favorite_border_rounded,
+                  Icons.favorite_rounded,
                   color: song.isFavorite ? AppColors.error : textSecondary,
                   size: 20.sp,
                 ),
-                onPressed: onFavoriteToggle,
-                constraints: const BoxConstraints(),
-                padding: EdgeInsets.all(6.r),
               ),
-              // More Options Menu
               PopupMenuButton<String>(
                 icon: Icon(
                   Icons.more_vert_rounded,
                   color: textSecondary,
                   size: 20.sp,
                 ),
+                style: IconButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                ),
                 color: theme.cardColor,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14.r),
                 ),
-                onSelected: (value) {
-                  if (value == 'info') {
-                    SongDetailsBottomSheet.show(
-                      context,
-                      song: song,
-                      onRename: onRename,
-                      onDelete: onDelete,
-                    );
-                  } else if (value == 'rename') {
-                    if (onRename != null) {
-                      RenameSongDialog.show(
-                        context,
-                        song: song,
-                        onConfirm: onRename!,
-                      );
-                    }
-                  } else if (value == 'delete') {
-                    onDelete?.call();
-                  }
-                },
-                itemBuilder: (context) => [
-                  PopupMenuItem(
-                    value: 'info',
-                    child: Row(
-                      children: [
-                        Icon(Icons.info_outline_rounded,
-                            size: 18.sp, color: textPrimary),
-                        Gap(10.w),
-                        Text('Song Details',
-                            style: AppTypography.bodyMedium(textPrimary)),
-                      ],
-                    ),
-                  ),
-                  if (onRename != null)
-                    PopupMenuItem(
-                      value: 'rename',
-                      child: Row(
-                        children: [
-                          Icon(Icons.drive_file_rename_outline_rounded,
-                              size: 18.sp, color: textPrimary),
-                          Gap(10.w),
-                          Text('Rename File',
-                              style: AppTypography.bodyMedium(textPrimary)),
-                        ],
-                      ),
-                    ),
-                  if (onDelete != null)
-                    PopupMenuItem(
-                      value: 'delete',
-                      child: Row(
-                        children: [
-                          Icon(Icons.delete_outline_rounded,
-                              size: 18.sp, color: AppColors.error),
-                          Gap(10.w),
-                          Text('Remove from Device',
-                              style: AppTypography.bodyMedium(AppColors.error)),
-                        ],
-                      ),
-                    ),
-                ],
+                onSelected: (value) => _onSelect(value, context),
+                itemBuilder: _itemBuilder,
               ),
             ],
           ),
         ),
       ),
     );
+  }
+
+  List<PopupMenuEntry<String>> _itemBuilder(BuildContext context) {
+    final theme = Theme.of(context);
+    final textPrimary =
+        theme.textTheme.bodyLarge?.color ?? AppColors.darkTextPrimary;
+
+    return [
+      PopupMenuItem(
+        value: 'info',
+        child: Row(
+          children: [
+            Icon(Icons.info_outline_rounded, size: 18.sp, color: textPrimary),
+            Gap(10.w),
+            Text('Song Details', style: AppTypography.bodyMedium(textPrimary)),
+          ],
+        ),
+      ),
+      if (onRename != null)
+        PopupMenuItem(
+          value: 'rename',
+          child: Row(
+            children: [
+              Icon(
+                Icons.drive_file_rename_outline_rounded,
+                size: 18.sp,
+                color: textPrimary,
+              ),
+              Gap(10.w),
+              Text('Rename File', style: AppTypography.bodyMedium(textPrimary)),
+            ],
+          ),
+        ),
+      if (onDelete != null)
+        PopupMenuItem(
+          value: 'delete',
+          child: Row(
+            children: [
+              Icon(
+                Icons.delete_outline_rounded,
+                size: 18.sp,
+                color: AppColors.error,
+              ),
+              Gap(10.w),
+              Text(
+                'Remove from Device',
+                style: AppTypography.bodyMedium(AppColors.error),
+              ),
+            ],
+          ),
+        ),
+    ];
+  }
+
+  void _onSelect(String value, BuildContext context) {
+    if (value == 'info') {
+      SongDetailsBottomSheet.show(
+        context,
+        song: song,
+        onRename: onRename,
+        onDelete: onDelete,
+      );
+    } else if (value == 'rename') {
+      if (onRename != null) {
+        RenameSongDialog.show(context, song: song, onConfirm: onRename!);
+      }
+    } else if (value == 'delete') {
+      onDelete?.call();
+    }
   }
 }

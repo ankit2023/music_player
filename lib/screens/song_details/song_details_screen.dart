@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
+
 import '../../config/routes/app_routes.dart';
 import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
@@ -17,10 +18,7 @@ import 'widgets/song_queue_sheet.dart';
 class SongDetailsScreen extends StatefulWidget {
   final SongModel? song;
 
-  const SongDetailsScreen({
-    super.key,
-    this.song,
-  });
+  const SongDetailsScreen({super.key, this.song});
 
   @override
   State<SongDetailsScreen> createState() => _SongDetailsScreenState();
@@ -36,7 +34,8 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
   @override
   void initState() {
     super.initState();
-    _currentSong = widget.song ??
+    _currentSong =
+        widget.song ??
         const SongModel(
           id: '0',
           title: 'Unknown Track',
@@ -67,8 +66,7 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
   void _onPrevious() {
     final queue = _getQueue();
     final currentIndex = queue.indexWhere((s) => s.id == _currentSong.id);
-    final prevIndex =
-        currentIndex <= 0 ? queue.length - 1 : currentIndex - 1;
+    final prevIndex = currentIndex <= 0 ? queue.length - 1 : currentIndex - 1;
     setState(() {
       _currentSong = queue[prevIndex];
       _currentPosition = 0;
@@ -96,9 +94,10 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
       context,
       song: _currentSong,
       onRename: (newName) async {
-        final success = await context
-            .read<AudioLibraryCubit>()
-            .renameSong(_currentSong, newName);
+        final success = await context.read<AudioLibraryCubit>().renameSong(
+          _currentSong,
+          newName,
+        );
         if (success && mounted) {
           setState(() {
             _currentSong = _currentSong.copyWith(title: newName);
@@ -113,9 +112,9 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
               'Are you sure you want to remove "${_currentSong.title}" from your device storage?',
           confirmLabel: 'Delete',
           onConfirm: () async {
-            final success = await context
-                .read<AudioLibraryCubit>()
-                .deleteSong(_currentSong);
+            final success = await context.read<AudioLibraryCubit>().deleteSong(
+              _currentSong,
+            );
             if (success && mounted) {
               context.popBack();
             }
@@ -140,13 +139,12 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
           onPressed: () => context.popBack(),
         ),
         title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               'PLAYING FROM STORAGE',
-              style: AppTypography.labelSmall(textSecondary).copyWith(
-                letterSpacing: 1.2,
-                fontWeight: FontWeight.w600,
-              ),
+              style: AppTypography.labelSmall(textSecondary)
+                  .copyWith(letterSpacing: 1.2, fontWeight: FontWeight.w600),
             ),
             Text(
               _currentSong.album,
@@ -172,10 +170,7 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
           child: Column(
             children: [
               Gap(12.h),
-              SongAlbumArtView(
-                song: _currentSong,
-                isPlaying: _isPlaying,
-              ),
+              SongAlbumArtView(song: _currentSong, isPlaying: _isPlaying),
               Gap(24.h),
               // Title, Artist, & Favorite Row
               Padding(
@@ -213,9 +208,9 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
                         size: 28.sp,
                       ),
                       onPressed: () {
-                        context
-                            .read<AudioLibraryCubit>()
-                            .toggleFavorite(_currentSong);
+                        context.read<AudioLibraryCubit>().toggleFavorite(
+                          _currentSong,
+                        );
                         setState(() {
                           _currentSong = _currentSong.copyWith(
                             isFavorite: !_currentSong.isFavorite,
@@ -242,8 +237,7 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
                 onPlayPause: () => setState(() => _isPlaying = !_isPlaying),
                 onPrevious: _onPrevious,
                 onNext: _onNext,
-                onToggleShuffle: () =>
-                    setState(() => _isShuffle = !_isShuffle),
+                onToggleShuffle: () => setState(() => _isShuffle = !_isShuffle),
                 onToggleRepeat: () => setState(() => _isRepeat = !_isRepeat),
               ),
               Gap(20.h),
@@ -256,7 +250,9 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
                     Flexible(
                       child: Container(
                         padding: EdgeInsets.symmetric(
-                            horizontal: 10.w, vertical: 4.h),
+                          horizontal: 10.w,
+                          vertical: 4.h,
+                        ),
                         decoration: BoxDecoration(
                           color: theme.cardColor,
                           borderRadius: BorderRadius.circular(8.r),

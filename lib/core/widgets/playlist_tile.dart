@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
+
 import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
 import '../../data/models/playlist_model.dart';
@@ -32,7 +33,6 @@ class PlaylistTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(18.r),
         child: Container(
           padding: EdgeInsets.all(12.r),
-          margin: EdgeInsets.symmetric(vertical: 5.h),
           decoration: BoxDecoration(
             color: theme.cardColor,
             borderRadius: BorderRadius.circular(18.r),
@@ -53,19 +53,16 @@ class PlaylistTile extends StatelessWidget {
                   borderRadius: BorderRadius.circular(14.r),
                   boxShadow: [
                     BoxShadow(
-                      color:
-                          playlist.gradientColors.first.withValues(alpha: 0.3),
+                      color: playlist.gradientColors.first.withValues(
+                        alpha: 0.3,
+                      ),
                       blurRadius: 10,
                       offset: const Offset(0, 4),
                     ),
                   ],
                 ),
                 child: Center(
-                  child: Icon(
-                    playlist.icon,
-                    color: Colors.white,
-                    size: 30.sp,
-                  ),
+                  child: Icon(playlist.icon, color: Colors.white, size: 30.sp),
                 ),
               ),
               Gap(14.w),
@@ -89,8 +86,10 @@ class PlaylistTile extends StatelessWidget {
                     ),
                     Gap(6.h),
                     Container(
-                      padding:
-                          EdgeInsets.symmetric(horizontal: 8.w, vertical: 2.h),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 8.w,
+                        vertical: 2.h,
+                      ),
                       decoration: BoxDecoration(
                         color: theme.primaryColor.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(6.r),

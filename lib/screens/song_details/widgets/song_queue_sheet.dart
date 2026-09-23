@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
+
 import '../../../config/theme/app_colors.dart';
 import '../../../config/theme/app_typography.dart';
 import '../../../core/widgets/song_tile.dart';
@@ -92,10 +93,8 @@ class SongQueueSheet extends StatelessWidget {
             ),
           ),
           Gap(10.h),
-          Divider(color: theme.dividerColor),
           Expanded(
             child: ListView.builder(
-              padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
               itemCount: songs.length,
               itemBuilder: (context, index) {
                 final song = songs[index];

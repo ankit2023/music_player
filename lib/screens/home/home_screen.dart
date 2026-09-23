@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
+
 import '../../config/routes/app_routes.dart';
 import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
+import '../../core/enums/filter_type.dart';
 import '../../core/widgets/delete_confirm_bottom_sheet.dart';
-import '../../core/widgets/filter_chips_bar.dart';
 import '../../core/widgets/shimmer_card.dart';
 import '../../core/widgets/song_tile.dart';
 import '../../data/models/song_model.dart';
@@ -118,7 +119,7 @@ class _HomeScreenState extends State<HomeScreen> {
           body: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (_isSearchActive)
+              if (_isSearchActive) ...[
                 HomeSearchBar(
                   controller: _searchController,
                   onChanged: (query) => cubit.search(query),
@@ -127,36 +128,76 @@ class _HomeScreenState extends State<HomeScreen> {
                     cubit.search('');
                   },
                 ),
-              Gap(4.h),
-              FilterChipsBar(
-                selectedFilter: state.filter,
-                onFilterSelected: (filter) => cubit.changeFilter(filter),
-              ),
-              Gap(12.h),
-
-              // Header Row
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: 20.w),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'All Tracks (${songs.length})',
-                        style: AppTypography.labelLarge(textSecondary),
-                        overflow: TextOverflow.ellipsis,
+                Gap(8.h),
+              ],
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Gap(20.w),
+                  Expanded(
+                    child: Text(
+                      'All Tracks (${songs.length})',
+                      style: AppTypography.labelLarge(textSecondary),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        onPressed: () => cubit.toggleSortOrder(),
+                        icon: Icon(Icons.sort, size: 18.sp, color: textPrimary),
+                        tooltip: state.isAscending ? 'Ascending' : 'Descending',
+                        visualDensity: VisualDensity.compact,
                       ),
-                    ),
-                    Text(
-                      'Sorted by ${state.filter.label}',
-                      style: AppTypography.labelSmall(theme.primaryColor),
-                    ),
-                  ],
-                ),
-              ),
-              Gap(8.h),
 
-              // Body content
+                      PopupMenuButton<SongFilterType>(
+                        initialValue: state.filter,
+                        tooltip: 'Sort by',
+                        menuPadding: EdgeInsets.zero,
+                        onSelected: (filter) => cubit.changeFilter(filter),
+                        itemBuilder: (context) {
+                          return SongFilterType.values.map((filter) {
+                            final isSelected = filter == state.filter;
+                            return PopupMenuItem<SongFilterType>(
+                              value: filter,
+                              height: 40.h,
+                              child: Row(
+                                children: [
+                                  Text(
+                                    filter.label,
+                                    style:
+                                        AppTypography.bodyMedium(
+                                          isSelected
+                                              ? theme.primaryColor
+                                              : textPrimary,
+                                        ).copyWith(
+                                          fontWeight: isSelected
+                                              ? FontWeight.w600
+                                              : FontWeight.normal,
+                                        ),
+                                  ),
+                                  Gap(12.w),
+                                  if (isSelected)
+                                    Icon(
+                                      Icons.check_rounded,
+                                      size: 18.sp,
+                                      color: theme.primaryColor,
+                                    ),
+                                ],
+                              ),
+                            );
+                          }).toList();
+                        },
+                        child: Icon(Icons.tune, size: 18.sp),
+                      ),
+
+                      Gap(20.w),
+                    ],
+                  ),
+                ],
+              ),
+
               Expanded(
                 child: Builder(
                   builder: (context) {
@@ -195,7 +236,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       onRefresh: () => cubit.loadLibrary(isRefresh: true),
                       color: theme.primaryColor,
                       child: ListView.builder(
-                        padding: EdgeInsets.symmetric(horizontal: 16.w),
                         itemCount: songs.length,
                         physics: const AlwaysScrollableScrollPhysics(
                           parent: BouncingScrollPhysics(),
@@ -275,7 +315,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   size: 20.sp,
                 ),
                 label: Text(
-                  isPermanentlyDenied ? 'Open App Settings' : 'Grant Permission',
+                  isPermanentlyDenied
+                      ? 'Open App Settings'
+                      : 'Grant Permission',
                 ),
                 onPressed: () {
                   if (isPermanentlyDenied) {
@@ -305,9 +347,7 @@ class _HomeScreenState extends State<HomeScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
-              isSearching
-                  ? Icons.search_off_rounded
-                  : Icons.music_off_outlined,
+              isSearching ? Icons.search_off_rounded : Icons.music_off_outlined,
               size: 64.sp,
               color: textSecondary.withValues(alpha: 0.6),
             ),
@@ -331,8 +371,9 @@ class _HomeScreenState extends State<HomeScreen> {
               OutlinedButton.icon(
                 icon: const Icon(Icons.refresh_rounded),
                 label: const Text('Rescan Storage'),
-                onPressed: () =>
-                    context.read<AudioLibraryCubit>().loadLibrary(isRefresh: true),
+                onPressed: () => context.read<AudioLibraryCubit>().loadLibrary(
+                  isRefresh: true,
+                ),
               ),
             ],
           ],

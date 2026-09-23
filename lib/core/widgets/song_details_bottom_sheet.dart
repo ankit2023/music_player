@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
+
 import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
 import '../../data/models/song_model.dart';
@@ -27,6 +28,7 @@ class SongDetailsBottomSheet extends StatelessWidget {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useRootNavigator: true,
       backgroundColor: Theme.of(context).cardColor,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
@@ -49,7 +51,7 @@ class SongDetailsBottomSheet extends StatelessWidget {
 
     return SafeArea(
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 20.h),
+        padding: EdgeInsets.symmetric(horizontal: 16.w),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -107,9 +109,7 @@ class SongDetailsBottomSheet extends StatelessWidget {
                 ),
               ],
             ),
-            Gap(16.h),
-            Divider(color: theme.dividerColor),
-            Gap(8.h),
+            Gap(12.h),
             _MetadataRow(
               label: 'Duration',
               value: song.duration,
@@ -149,7 +149,10 @@ class SongDetailsBottomSheet extends StatelessWidget {
                 if (onRename != null)
                   Expanded(
                     child: OutlinedButton.icon(
-                      icon: const Icon(Icons.drive_file_rename_outline_rounded, size: 18),
+                      icon: const Icon(
+                        Icons.drive_file_rename_outline_rounded,
+                        size: 18,
+                      ),
                       label: const Text('Rename'),
                       style: OutlinedButton.styleFrom(
                         padding: EdgeInsets.symmetric(vertical: 12.h),
@@ -171,10 +174,15 @@ class SongDetailsBottomSheet extends StatelessWidget {
                 if (onDelete != null)
                   Expanded(
                     child: OutlinedButton.icon(
-                      icon: const Icon(Icons.delete_outline_rounded,
-                          size: 18, color: AppColors.error),
-                      label: Text('Delete',
-                          style: TextStyle(color: AppColors.error)),
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        size: 18,
+                        color: AppColors.error,
+                      ),
+                      label: Text(
+                        'Delete',
+                        style: TextStyle(color: AppColors.error),
+                      ),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.error,
                         side: const BorderSide(color: AppColors.error),
@@ -223,15 +231,13 @@ class _MetadataRow extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.symmetric(vertical: 6.h),
       child: Row(
-        crossAxisAlignment:
-            isPath ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+        crossAxisAlignment: isPath
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.center,
         children: [
           Icon(icon, size: 18.sp, color: theme.primaryColor),
           Gap(12.w),
-          Text(
-            label,
-            style: AppTypography.bodySmall(textSecondary),
-          ),
+          Text(label, style: AppTypography.bodySmall(textSecondary)),
           const Spacer(),
           Expanded(
             flex: isPath ? 2 : 1,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
+
 import '../../../config/routes/app_routes.dart';
 import '../../../config/theme/app_colors.dart';
 import '../../../config/theme/app_typography.dart';
@@ -11,10 +12,7 @@ import '../../../logic/audio/audio_library_cubit.dart';
 class MiniPlayerBar extends StatefulWidget {
   final SongModel? song;
 
-  const MiniPlayerBar({
-    super.key,
-    this.song,
-  });
+  const MiniPlayerBar({super.key, this.song});
 
   @override
   State<MiniPlayerBar> createState() => _MiniPlayerBarState();
@@ -32,7 +30,8 @@ class _MiniPlayerBarState extends State<MiniPlayerBar> {
         theme.textTheme.bodyMedium?.color ?? AppColors.darkTextSecondary;
 
     final librarySongs = context.watch<AudioLibraryCubit>().state.songs;
-    final currentSong = widget.song ?? (librarySongs.isNotEmpty ? librarySongs.first : null);
+    final currentSong =
+        widget.song ?? (librarySongs.isNotEmpty ? librarySongs.first : null);
 
     if (currentSong == null) {
       return const SizedBox.shrink();
@@ -41,15 +40,12 @@ class _MiniPlayerBarState extends State<MiniPlayerBar> {
     return GestureDetector(
       onTap: () => context.goToSongDetails(currentSong),
       child: Container(
-        margin: EdgeInsets.symmetric(horizontal: 16.w, vertical: 6.h),
+        margin: EdgeInsets.symmetric(horizontal: 6.w, vertical: 2.h),
         padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
         decoration: BoxDecoration(
           color: theme.cardColor,
           borderRadius: BorderRadius.circular(18.r),
-          border: Border.all(
-            color: theme.dividerColor,
-            width: 1,
-          ),
+          border: Border.all(color: theme.dividerColor, width: 1),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.15),
@@ -104,19 +100,17 @@ class _MiniPlayerBarState extends State<MiniPlayerBar> {
               ),
             ),
             // Controls
-            IconButton(
-              icon: Icon(
-                _isPlaying
-                    ? Icons.pause_circle_filled_rounded
-                    : Icons.play_circle_fill_rounded,
+            Container(
+              padding: EdgeInsets.all(8.r),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
                 color: theme.primaryColor,
-                size: 34.sp,
               ),
-              onPressed: () {
-                setState(() => _isPlaying = !_isPlaying);
-              },
-              constraints: const BoxConstraints(),
-              padding: EdgeInsets.all(4.r),
+              child: Icon(
+                _isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                color: Colors.white,
+                size: 24.sp,
+              ),
             ),
             IconButton(
               icon: Icon(

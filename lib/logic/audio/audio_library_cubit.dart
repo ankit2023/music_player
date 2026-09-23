@@ -128,6 +128,18 @@ class AudioLibraryCubit extends Cubit<AudioLibraryState> {
     emit(state.copyWith(filter: filter, filteredSongs: filtered));
   }
 
+  /// Toggle sort order between ascending and descending
+  void toggleSortOrder() {
+    final newAscending = !state.isAscending;
+    final filtered = _filterAndSearchList(
+      state.songs,
+      state.filter,
+      state.searchQuery,
+      isAscending: newAscending,
+    );
+    emit(state.copyWith(isAscending: newAscending, filteredSongs: filtered));
+  }
+
   /// Search by title, artist, or album
   void search(String query) {
     final cleanQuery = query.trim();
@@ -239,8 +251,10 @@ class AudioLibraryCubit extends Cubit<AudioLibraryState> {
   List<SongModel> _filterAndSearchList(
     List<SongModel> list,
     SongFilterType filter,
-    String query,
-  ) {
+    String query, {
+    bool? isAscending,
+  }) {
+    final ascending = isAscending ?? state.isAscending;
     var result = List<SongModel>.from(list);
 
     // Apply query
@@ -256,19 +270,34 @@ class AudioLibraryCubit extends Cubit<AudioLibraryState> {
     // Apply sorting/filter
     switch (filter) {
       case SongFilterType.all:
-        result.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+        result.sort((a, b) {
+          final cmp = a.title.toLowerCase().compareTo(b.title.toLowerCase());
+          return ascending ? cmp : -cmp;
+        });
         break;
       case SongFilterType.recentlyAdded:
-        result.sort((a, b) => (b.dateAdded ?? 0).compareTo(a.dateAdded ?? 0));
+        result.sort((a, b) {
+          final cmp = (b.dateAdded ?? 0).compareTo(a.dateAdded ?? 0);
+          return ascending ? cmp : -cmp;
+        });
         break;
       case SongFilterType.artist:
-        result.sort((a, b) => a.artist.toLowerCase().compareTo(b.artist.toLowerCase()));
+        result.sort((a, b) {
+          final cmp = a.artist.toLowerCase().compareTo(b.artist.toLowerCase());
+          return ascending ? cmp : -cmp;
+        });
         break;
       case SongFilterType.album:
-        result.sort((a, b) => a.album.toLowerCase().compareTo(b.album.toLowerCase()));
+        result.sort((a, b) {
+          final cmp = a.album.toLowerCase().compareTo(b.album.toLowerCase());
+          return ascending ? cmp : -cmp;
+        });
         break;
       case SongFilterType.duration:
-        result.sort((a, b) => b.durationInSeconds.compareTo(a.durationInSeconds));
+        result.sort((a, b) {
+          final cmp = b.durationInSeconds.compareTo(a.durationInSeconds);
+          return ascending ? cmp : -cmp;
+        });
         break;
     }
 

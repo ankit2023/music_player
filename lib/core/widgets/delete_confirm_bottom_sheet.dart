@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
+
 import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
 
@@ -28,6 +29,7 @@ class DeleteConfirmBottomSheet extends StatelessWidget {
     return showModalBottomSheet(
       context: context,
       backgroundColor: Theme.of(context).cardColor,
+      useRootNavigator: true,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
       ),
@@ -43,8 +45,10 @@ class DeleteConfirmBottomSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final textPrimary = theme.textTheme.bodyLarge?.color ?? AppColors.darkTextPrimary;
-    final textSecondary = theme.textTheme.bodyMedium?.color ?? AppColors.darkTextSecondary;
+    final textPrimary =
+        theme.textTheme.bodyLarge?.color ?? AppColors.darkTextPrimary;
+    final textSecondary =
+        theme.textTheme.bodyMedium?.color ?? AppColors.darkTextSecondary;
 
     return SafeArea(
       child: Padding(
