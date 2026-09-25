@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants/app_keys.dart';
+import '../models/song_model.dart';
 
 class PreferenceService {
   final SharedPreferences _prefs;
@@ -54,5 +56,47 @@ class PreferenceService {
 
   Future<void> setFirstTime(bool value) async {
     await _prefs.setBool(AppKeys.isFirstTime, value);
+  }
+
+  // -------------------------------------------------------------
+  // User Saved Songs Persistence
+  // -------------------------------------------------------------
+
+  Set<String> getSavedSongIds() {
+    final list = _prefs.getStringList(AppKeys.savedSongIds) ?? [];
+    return list.toSet();
+  }
+
+  Set<String> getSavedSongPaths() {
+    final list = _prefs.getStringList(AppKeys.savedSongPaths) ?? [];
+    return list.toSet();
+  }
+
+  Future<void> saveSavedSongIdsAndPaths({
+    required Set<String> ids,
+    required Set<String> paths,
+  }) async {
+    await _prefs.setStringList(AppKeys.savedSongIds, ids.toList());
+    await _prefs.setStringList(AppKeys.savedSongPaths, paths.toList());
+  }
+
+  List<SongModel> getSavedSongsCache() {
+    final jsonStr = _prefs.getString(AppKeys.savedSongsJson);
+    if (jsonStr == null || jsonStr.isEmpty) return [];
+    try {
+      final list = jsonDecode(jsonStr) as List<dynamic>;
+      return list
+          .map((item) => SongModel.fromJson(item as Map<String, dynamic>))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> saveSavedSongsCache(List<SongModel> songs) async {
+    try {
+      final list = songs.map((s) => s.toJson()).toList();
+      await _prefs.setString(AppKeys.savedSongsJson, jsonEncode(list));
+    } catch (_) {}
   }
 }

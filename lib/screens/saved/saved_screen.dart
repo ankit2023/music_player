@@ -31,6 +31,7 @@ class _SavedScreenState extends State<SavedScreen> {
       title: 'Remove Favorite',
       message: 'Remove "${song.title}" from your saved favorites?',
       confirmLabel: 'Remove',
+      isPermanent: false,
       onConfirm: () {
         context.read<AudioLibraryCubit>().toggleFavorite(song);
       },
@@ -43,7 +44,8 @@ class _SavedScreenState extends State<SavedScreen> {
     final textPrimary =
         theme.textTheme.bodyLarge?.color ?? AppColors.darkTextPrimary;
 
-    final allSongs = context.watch<AudioLibraryCubit>().state.songs;
+    final cubit = context.watch<AudioLibraryCubit>();
+    final allSongs = cubit.state.songs;
     final favoriteSongs = allSongs.where((s) => s.isFavorite).toList();
     final displayedFavorites = _getFilteredFavorites(favoriteSongs);
 
@@ -83,7 +85,6 @@ class _SavedScreenState extends State<SavedScreen> {
                     song: song,
                     onTap: () => context.goToSongDetails(song),
                     onFavoriteToggle: () => _removeFromFavorites(song),
-                    onDelete: () => _removeFromFavorites(song),
                   );
                 },
               ),

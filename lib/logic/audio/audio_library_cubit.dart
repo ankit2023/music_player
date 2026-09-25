@@ -3,23 +3,48 @@ import '../../core/enums/filter_type.dart';
 import '../../core/native/audio_query_channel.dart';
 import '../../data/models/song_model.dart';
 import '../../data/repositories/audio_repository.dart';
+import '../../data/services/preference_service.dart';
 import 'audio_library_state.dart';
 
 class AudioLibraryCubit extends Cubit<AudioLibraryState> {
   final AudioRepository _audioRepository;
+  final PreferenceService _preferenceService;
 
-  AudioLibraryCubit(this._audioRepository) : super(const AudioLibraryState());
+  AudioLibraryCubit(
+    this._audioRepository,
+    this._preferenceService,
+  ) : super(const AudioLibraryState());
 
   /// Initialize and load songs from device storage
   Future<void> init() async {
+    // Hydrate state immediately with cached saved songs for instant display
+    final cachedFavorites = _preferenceService.getSavedSongsCache();
+    if (cachedFavorites.isNotEmpty && state.songs.isEmpty) {
+      emit(
+        state.copyWith(
+          songs: cachedFavorites,
+          filteredSongs: cachedFavorites,
+        ),
+      );
+    }
     await loadLibrary();
   }
 
-  /// Request permissions and load songs
+  /// Check detailed status of audio and notification permissions
+  Future<PermissionDetails> checkPermissionDetails() async {
+    final details = await _audioRepository.checkPermissionDetails();
+    emit(state.copyWith(permissionsStatus: details));
+    return details;
+  }
+
+  /// Request audio permission and load songs
   Future<void> requestPermissionAndLoad() async {
     emit(state.copyWith(status: AudioLibraryStatus.loading, clearError: true));
     try {
       final permStatus = await _audioRepository.requestPermission();
+      final details = await _audioRepository.checkPermissionDetails();
+      emit(state.copyWith(permissionsStatus: details));
+
       if (permStatus == AudioPermissionStatus.granted) {
         await _fetchSongsInternal();
       } else if (permStatus == AudioPermissionStatus.permanentlyDenied) {
@@ -27,7 +52,7 @@ class AudioLibraryCubit extends Cubit<AudioLibraryState> {
           state.copyWith(
             status: AudioLibraryStatus.permissionPermanentlyDenied,
             errorMessage:
-                'Storage permission is required to browse your audio tracks. Please enable it in App Settings.',
+                'Audio storage permission is required. Please enable it in App Settings.',
           ),
         );
       } else {
@@ -56,21 +81,20 @@ class AudioLibraryCubit extends Cubit<AudioLibraryState> {
 
     try {
       final permStatus = await _audioRepository.checkPermission();
+      final details = await _audioRepository.checkPermissionDetails();
+      emit(state.copyWith(permissionsStatus: details));
+
       if (permStatus != AudioPermissionStatus.granted) {
-        // Try requesting automatically
-        final reqStatus = await _audioRepository.requestPermission();
-        if (reqStatus != AudioPermissionStatus.granted) {
-          emit(
-            state.copyWith(
-              status: reqStatus == AudioPermissionStatus.permanentlyDenied
-                  ? AudioLibraryStatus.permissionPermanentlyDenied
-                  : AudioLibraryStatus.permissionRequired,
-              errorMessage:
-                  'Please allow access to audio files to display your music library.',
-            ),
-          );
-          return;
-        }
+        emit(
+          state.copyWith(
+            status: permStatus == AudioPermissionStatus.permanentlyDenied
+                ? AudioLibraryStatus.permissionPermanentlyDenied
+                : AudioLibraryStatus.permissionRequired,
+            errorMessage:
+                'Please grant audio access to browse and play your music library.',
+          ),
+        );
+        return;
       }
 
       await _fetchSongsInternal();
@@ -100,15 +124,30 @@ class AudioLibraryCubit extends Cubit<AudioLibraryState> {
         );
       },
       (fetchedSongs) {
+        final savedIds = _preferenceService.getSavedSongIds();
+        final savedPaths = _preferenceService.getSavedSongPaths();
+
+        // Restore saved / favorite status using persisted IDs and paths
+        final mappedSongs = fetchedSongs.map((song) {
+          final isSaved = savedIds.contains(song.id) ||
+              (song.path.isNotEmpty && savedPaths.contains(song.path));
+          return isSaved ? song.copyWith(isFavorite: true) : song;
+        }).toList();
+
+        // Update cached saved songs with latest metadata
+        final currentFavorites =
+            mappedSongs.where((s) => s.isFavorite).toList();
+        _preferenceService.saveSavedSongsCache(currentFavorites);
+
         final filtered = _filterAndSearchList(
-          fetchedSongs,
+          mappedSongs,
           state.filter,
           state.searchQuery,
         );
         emit(
           state.copyWith(
             status: AudioLibraryStatus.loaded,
-            songs: fetchedSongs,
+            songs: mappedSongs,
             filteredSongs: filtered,
             clearError: true,
           ),
@@ -153,86 +192,23 @@ class AudioLibraryCubit extends Cubit<AudioLibraryState> {
     await loadLibrary(isRefresh: true);
   }
 
-  /// Rename an audio track and its underlying physical storage file
-  Future<bool> renameSong(SongModel song, String newTitle) async {
-    final result = await _audioRepository.renameSong(
-      song: song,
-      newName: newTitle,
-    );
-
-    return result.fold(
-      (failure) {
-        emit(state.copyWith(errorMessage: failure.message));
-        return false;
-      },
-      (updatedSong) {
-        final updatedSongs = state.songs.map((s) {
-          return s.id == song.id ? updatedSong : s;
-        }).toList();
-
-        final updatedFiltered = _filterAndSearchList(
-          updatedSongs,
-          state.filter,
-          state.searchQuery,
-        );
-
-        emit(
-          state.copyWith(
-            songs: updatedSongs,
-            filteredSongs: updatedFiltered,
-            userMessage: 'Track successfully renamed to "${updatedSong.title}".',
-            clearError: true,
-          ),
-        );
-        return true;
-      },
-    );
-  }
-
-  /// Delete an audio track directly from storage and MediaStore
-  Future<bool> deleteSong(SongModel song) async {
-    final result = await _audioRepository.deleteSong(song);
-
-    return result.fold(
-      (failure) {
-        emit(state.copyWith(errorMessage: failure.message));
-        return false;
-      },
-      (success) {
-        if (!success) {
-          emit(state.copyWith(errorMessage: 'Unable to remove "${song.title}".'));
-          return false;
-        }
-
-        final updatedSongs =
-            state.songs.where((s) => s.id != song.id).toList();
-        final updatedFiltered = _filterAndSearchList(
-          updatedSongs,
-          state.filter,
-          state.searchQuery,
-        );
-
-        emit(
-          state.copyWith(
-            songs: updatedSongs,
-            filteredSongs: updatedFiltered,
-            userMessage: '"${song.title}" was removed from your device storage.',
-            clearError: true,
-          ),
-        );
-        return true;
-      },
-    );
-  }
-
-  /// Toggle favorite status
-  void toggleFavorite(SongModel song) {
+  /// Toggle favorite status and persist to SharedPreferences
+  Future<void> toggleFavorite(SongModel song) async {
     final updatedSongs = state.songs.map((s) {
-      if (s.id == song.id) {
+      if (s.id == song.id || (s.path.isNotEmpty && s.path == song.path)) {
         return s.copyWith(isFavorite: !s.isFavorite);
       }
       return s;
     }).toList();
+
+    // If song was not present in current list, add it
+    if (!state.songs.any(
+        (s) => s.id == song.id || (s.path.isNotEmpty && s.path == song.path))) {
+      final toggled = song.copyWith(isFavorite: !song.isFavorite);
+      if (toggled.isFavorite) {
+        updatedSongs.add(toggled);
+      }
+    }
 
     final updatedFiltered = _filterAndSearchList(
       updatedSongs,
@@ -241,6 +217,17 @@ class AudioLibraryCubit extends Cubit<AudioLibraryState> {
     );
 
     emit(state.copyWith(songs: updatedSongs, filteredSongs: updatedFiltered));
+
+    // Persist saved IDs and file paths
+    final currentFavorites = updatedSongs.where((s) => s.isFavorite).toList();
+    final ids = currentFavorites.map((s) => s.id).toSet();
+    final paths = currentFavorites
+        .where((s) => s.path.isNotEmpty)
+        .map((s) => s.path)
+        .toSet();
+
+    await _preferenceService.saveSavedSongIdsAndPaths(ids: ids, paths: paths);
+    await _preferenceService.saveSavedSongsCache(currentFavorites);
   }
 
   /// Clear any transient toast / alert message
@@ -249,56 +236,48 @@ class AudioLibraryCubit extends Cubit<AudioLibraryState> {
   }
 
   List<SongModel> _filterAndSearchList(
-    List<SongModel> list,
+    List<SongModel> songs,
     SongFilterType filter,
     String query, {
     bool? isAscending,
   }) {
-    final ascending = isAscending ?? state.isAscending;
-    var result = List<SongModel>.from(list);
+    var result = List<SongModel>.from(songs);
 
-    // Apply query
-    if (query.isNotEmpty) {
-      final q = query.toLowerCase();
-      result = result.where((s) {
-        return s.title.toLowerCase().contains(q) ||
-            s.artist.toLowerCase().contains(q) ||
-            s.album.toLowerCase().contains(q);
-      }).toList();
-    }
-
-    // Apply sorting/filter
+    // Filter by category
     switch (filter) {
-      case SongFilterType.all:
-        result.sort((a, b) {
-          final cmp = a.title.toLowerCase().compareTo(b.title.toLowerCase());
-          return ascending ? cmp : -cmp;
-        });
-        break;
       case SongFilterType.recentlyAdded:
-        result.sort((a, b) {
-          final cmp = (b.dateAdded ?? 0).compareTo(a.dateAdded ?? 0);
-          return ascending ? cmp : -cmp;
-        });
-        break;
-      case SongFilterType.artist:
-        result.sort((a, b) {
-          final cmp = a.artist.toLowerCase().compareTo(b.artist.toLowerCase());
-          return ascending ? cmp : -cmp;
-        });
-        break;
-      case SongFilterType.album:
-        result.sort((a, b) {
-          final cmp = a.album.toLowerCase().compareTo(b.album.toLowerCase());
-          return ascending ? cmp : -cmp;
-        });
+        result.sort((a, b) => (b.dateAdded ?? 0).compareTo(a.dateAdded ?? 0));
         break;
       case SongFilterType.duration:
-        result.sort((a, b) {
-          final cmp = b.durationInSeconds.compareTo(a.durationInSeconds);
-          return ascending ? cmp : -cmp;
-        });
+        result.sort((a, b) =>
+            b.durationInSeconds.compareTo(a.durationInSeconds));
         break;
+      case SongFilterType.artist:
+        result.sort((a, b) =>
+            a.artist.toLowerCase().compareTo(b.artist.toLowerCase()));
+        break;
+      case SongFilterType.album:
+        result.sort((a, b) =>
+            a.album.toLowerCase().compareTo(b.album.toLowerCase()));
+        break;
+      case SongFilterType.all:
+        break;
+    }
+
+    // Sort direction
+    final asc = isAscending ?? state.isAscending;
+    if (!asc) {
+      result = result.reversed.toList();
+    }
+
+    // Search query filtering
+    if (query.isNotEmpty) {
+      final q = query.toLowerCase();
+      result = result.where((song) {
+        return song.title.toLowerCase().contains(q) ||
+            song.artist.toLowerCase().contains(q) ||
+            song.album.toLowerCase().contains(q);
+      }).toList();
     }
 
     return result;

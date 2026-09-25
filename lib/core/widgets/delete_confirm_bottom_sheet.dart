@@ -10,21 +10,30 @@ class DeleteConfirmBottomSheet extends StatelessWidget {
   final String message;
   final String confirmLabel;
   final VoidCallback onConfirm;
+  final String? filePath;
+  final String? fileSize;
+  final bool isPermanent;
 
   const DeleteConfirmBottomSheet({
     super.key,
     required this.title,
     required this.message,
-    this.confirmLabel = 'Delete',
+    this.confirmLabel = 'Delete Permanently',
     required this.onConfirm,
+    this.filePath,
+    this.fileSize,
+    this.isPermanent = true,
   });
 
   static Future<void> show(
     BuildContext context, {
     required String title,
     required String message,
-    String confirmLabel = 'Delete',
+    String confirmLabel = 'Delete Permanently',
     required VoidCallback onConfirm,
+    String? filePath,
+    String? fileSize,
+    bool isPermanent = true,
   }) {
     return showModalBottomSheet(
       context: context,
@@ -38,6 +47,9 @@ class DeleteConfirmBottomSheet extends StatelessWidget {
         message: message,
         confirmLabel: confirmLabel,
         onConfirm: onConfirm,
+        filePath: filePath,
+        fileSize: fileSize,
+        isPermanent: isPermanent,
       ),
     );
   }
@@ -65,7 +77,7 @@ class DeleteConfirmBottomSheet extends StatelessWidget {
                 borderRadius: BorderRadius.circular(2.r),
               ),
             ),
-            Gap(20.h),
+            Gap(18.h),
             Container(
               width: 56.r,
               height: 56.r,
@@ -74,12 +86,12 @@ class DeleteConfirmBottomSheet extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                Icons.delete_outline_rounded,
+                Icons.delete_forever_rounded,
                 color: AppColors.error,
                 size: 28.sp,
               ),
             ),
-            Gap(16.h),
+            Gap(14.h),
             Text(
               title,
               style: AppTypography.titleLarge(textPrimary),
@@ -91,7 +103,70 @@ class DeleteConfirmBottomSheet extends StatelessWidget {
               style: AppTypography.bodyMedium(textSecondary),
               textAlign: TextAlign.center,
             ),
-            Gap(24.h),
+            if (isPermanent) ...[
+              Gap(12.h),
+              Container(
+                padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
+                decoration: BoxDecoration(
+                  color: AppColors.error.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12.r),
+                  border: Border.all(
+                    color: AppColors.error.withValues(alpha: 0.3),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      color: AppColors.error,
+                      size: 20.sp,
+                    ),
+                    Gap(10.w),
+                    Expanded(
+                      child: Text(
+                        'This file will be permanently deleted from device storage (including secondary storage / SD card). It cannot be recovered.',
+                        style: AppTypography.labelSmall(AppColors.error),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            if (filePath != null && filePath!.isNotEmpty) ...[
+              Gap(10.h),
+              Container(
+                width: double.infinity,
+                padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
+                decoration: BoxDecoration(
+                  color: theme.scaffoldBackgroundColor,
+                  borderRadius: BorderRadius.circular(10.r),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Target File:',
+                      style: AppTypography.labelSmall(textSecondary),
+                    ),
+                    Gap(2.h),
+                    Text(
+                      filePath!,
+                      style: AppTypography.labelSmall(textPrimary),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (fileSize != null && fileSize!.isNotEmpty) ...[
+                      Gap(2.h),
+                      Text(
+                        'Size: $fileSize',
+                        style: AppTypography.labelSmall(textSecondary),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+            Gap(20.h),
             Row(
               children: [
                 Expanded(

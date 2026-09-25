@@ -5,25 +5,18 @@ import 'package:gap/gap.dart';
 import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
 import '../../data/models/song_model.dart';
-import 'rename_song_dialog.dart';
 
 class SongDetailsBottomSheet extends StatelessWidget {
   final SongModel song;
-  final Function(String newName)? onRename;
-  final VoidCallback? onDelete;
 
   const SongDetailsBottomSheet({
     super.key,
     required this.song,
-    this.onRename,
-    this.onDelete,
   });
 
   static Future<void> show(
     BuildContext context, {
     required SongModel song,
-    Function(String newName)? onRename,
-    VoidCallback? onDelete,
   }) {
     return showModalBottomSheet(
       context: context,
@@ -35,8 +28,6 @@ class SongDetailsBottomSheet extends StatelessWidget {
       ),
       builder: (_) => SongDetailsBottomSheet(
         song: song,
-        onRename: onRename,
-        onDelete: onDelete,
       ),
     );
   }
@@ -143,62 +134,6 @@ class SongDetailsBottomSheet extends StatelessWidget {
                 icon: Icons.link_rounded,
                 isPath: true,
               ),
-            Gap(16.h),
-            Row(
-              children: [
-                if (onRename != null)
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      icon: const Icon(
-                        Icons.drive_file_rename_outline_rounded,
-                        size: 18,
-                      ),
-                      label: const Text('Rename'),
-                      style: OutlinedButton.styleFrom(
-                        padding: EdgeInsets.symmetric(vertical: 12.h),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12.r),
-                        ),
-                      ),
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                        RenameSongDialog.show(
-                          context,
-                          song: song,
-                          onConfirm: onRename!,
-                        );
-                      },
-                    ),
-                  ),
-                if (onRename != null && onDelete != null) Gap(12.w),
-                if (onDelete != null)
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      icon: const Icon(
-                        Icons.delete_outline_rounded,
-                        size: 18,
-                        color: AppColors.error,
-                      ),
-                      label: Text(
-                        'Delete',
-                        style: TextStyle(color: AppColors.error),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.error,
-                        side: const BorderSide(color: AppColors.error),
-                        padding: EdgeInsets.symmetric(vertical: 12.h),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12.r),
-                        ),
-                      ),
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                        onDelete!();
-                      },
-                    ),
-                  ),
-              ],
-            ),
             Gap(8.h),
           ],
         ),

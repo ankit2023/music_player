@@ -22,13 +22,23 @@ class AudioRepositoryImpl implements AudioRepository {
   }
 
   @override
+  Future<PermissionDetails> checkPermissionDetails() {
+    return _channel.checkPermissionDetails();
+  }
+
+  @override
+  Future<void> requestNotificationPermission() {
+    return _channel.requestNotificationPermission();
+  }
+
+  @override
   Future<void> openAppSettings() {
     return _channel.openAppSettings();
   }
 
   @override
   Future<Either<AudioStorageException, List<SongModel>>> fetchAudioFiles({
-    int minDurationMs = 5000,
+    int minDurationMs = 0,
     SongFilterType filter = SongFilterType.all,
   }) async {
     try {
@@ -69,59 +79,6 @@ class AudioRepositoryImpl implements AudioRepository {
     );
   }
 
-  @override
-  Future<Either<AudioStorageException, SongModel>> renameSong({
-    required SongModel song,
-    required String newName,
-  }) async {
-    try {
-      final songId = int.tryParse(song.id) ?? 0;
-      final result = await _channel.renameAudio(
-        songId: songId,
-        path: song.path,
-        newName: newName,
-      );
-
-      final updatedSong = song.copyWith(
-        title: result.newTitle.isNotEmpty ? result.newTitle : song.title,
-        displayName: result.newDisplayName.isNotEmpty
-            ? result.newDisplayName
-            : song.displayName,
-        path: result.newPath.isNotEmpty ? result.newPath : song.path,
-      );
-
-      return Right(updatedSong);
-    } on AudioStorageException catch (e) {
-      return Left(e);
-    } catch (e) {
-      return Left(
-        AudioRenameException(
-          message: 'Could not rename track: $e',
-        ),
-      );
-    }
-  }
-
-  @override
-  Future<Either<AudioStorageException, bool>> deleteSong(SongModel song) async {
-    try {
-      final songId = int.tryParse(song.id) ?? 0;
-      final success = await _channel.deleteAudio(
-        songId: songId,
-        path: song.path,
-      );
-      return Right(success);
-    } on AudioStorageException catch (e) {
-      return Left(e);
-    } catch (e) {
-      return Left(
-        AudioDeleteException(
-          message: 'Failed to delete audio file: $e',
-        ),
-      );
-    }
-  }
-
   String _getSortBy(SongFilterType filter) {
     switch (filter) {
       case SongFilterType.recentlyAdded:
@@ -133,7 +90,7 @@ class AudioRepositoryImpl implements AudioRepository {
       case SongFilterType.duration:
         return 'DURATION';
       case SongFilterType.all:
-        return 'TITLE';
+        return 'DATE_ADDED';
     }
   }
 
@@ -141,32 +98,32 @@ class AudioRepositoryImpl implements AudioRepository {
     switch (filter) {
       case SongFilterType.recentlyAdded:
       case SongFilterType.duration:
+      case SongFilterType.all:
         return 'DESC';
       case SongFilterType.artist:
       case SongFilterType.album:
-      case SongFilterType.all:
         return 'ASC';
     }
   }
 
   List<SongModel> _applyFilter(List<SongModel> songs, SongFilterType filter) {
-    final list = List<SongModel>.from(songs);
     switch (filter) {
-      case SongFilterType.all:
-        list.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
-        return list;
       case SongFilterType.recentlyAdded:
-        list.sort((a, b) => (b.dateAdded ?? 0).compareTo(a.dateAdded ?? 0));
+        return songs;
+      case SongFilterType.duration:
+        final list = List<SongModel>.from(songs);
+        list.sort((a, b) => b.durationInSeconds.compareTo(a.durationInSeconds));
         return list;
       case SongFilterType.artist:
+        final list = List<SongModel>.from(songs);
         list.sort((a, b) => a.artist.toLowerCase().compareTo(b.artist.toLowerCase()));
         return list;
       case SongFilterType.album:
+        final list = List<SongModel>.from(songs);
         list.sort((a, b) => a.album.toLowerCase().compareTo(b.album.toLowerCase()));
         return list;
-      case SongFilterType.duration:
-        list.sort((a, b) => b.durationInSeconds.compareTo(a.durationInSeconds));
-        return list;
+      case SongFilterType.all:
+        return songs;
     }
   }
 }

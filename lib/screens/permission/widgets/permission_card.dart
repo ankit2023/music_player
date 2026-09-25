@@ -9,7 +9,7 @@ class PermissionCard extends StatelessWidget {
   final String description;
   final IconData icon;
   final bool isGranted;
-  final VoidCallback onToggle;
+  final String? badgeText;
 
   const PermissionCard({
     super.key,
@@ -17,7 +17,7 @@ class PermissionCard extends StatelessWidget {
     required this.description,
     required this.icon,
     required this.isGranted,
-    required this.onToggle,
+    this.badgeText,
   });
 
   @override
@@ -70,51 +70,48 @@ class PermissionCard extends StatelessWidget {
                         style: AppTypography.titleSmall(textPrimary),
                       ),
                     ),
-                    if (isGranted)
-                      Container(
-                        padding: EdgeInsets.symmetric(
-                            horizontal: 8.w, vertical: 2.h),
-                        decoration: BoxDecoration(
-                          color: AppColors.success.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(6.r),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.check_rounded,
-                                color: AppColors.success, size: 14.sp),
-                            Gap(4.w),
-                            Text(
-                              'Allowed',
-                              style: AppTypography.labelSmall(AppColors.success),
-                            ),
-                          ],
-                        ),
+                    Container(
+                      padding: EdgeInsets.symmetric(
+                          horizontal: 8.w, vertical: 3.h),
+                      decoration: BoxDecoration(
+                        color: isGranted
+                            ? AppColors.success.withValues(alpha: 0.15)
+                            : theme.primaryColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(8.r),
                       ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            isGranted
+                                ? Icons.check_circle_rounded
+                                : Icons.lock_outline_rounded,
+                            color: isGranted
+                                ? AppColors.success
+                                : theme.primaryColor,
+                            size: 13.sp,
+                          ),
+                          Gap(4.w),
+                          Text(
+                            isGranted
+                                ? (badgeText ?? 'Granted')
+                                : 'Required',
+                            style: AppTypography.labelSmall(
+                              isGranted
+                                  ? AppColors.success
+                                  : theme.primaryColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
-                Gap(4.h),
+                Gap(6.h),
                 Text(
                   description,
                   style: AppTypography.bodySmall(textSecondary),
                 ),
-                Gap(10.h),
-                if (!isGranted)
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: ElevatedButton(
-                      onPressed: onToggle,
-                      style: ElevatedButton.styleFrom(
-                        padding: EdgeInsets.symmetric(
-                            horizontal: 14.w, vertical: 6.h),
-                        textStyle: AppTypography.labelSmall(Colors.white),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10.r),
-                        ),
-                      ),
-                      child: const Text('Grant Access'),
-                    ),
-                  ),
               ],
             ),
           ),

@@ -58,21 +58,49 @@ class SongModel extends Equatable {
 
   factory SongModel.fromMediaStoreMap(Map<String, dynamic> map) {
     final id = map['id']?.toString() ?? '0';
-    final title = (map['title'] as String?)?.trim().isNotEmpty == true
-        ? (map['title'] as String).trim()
-        : 'Unknown Track';
-    final displayName = (map['displayName'] as String?) ?? '$title.mp3';
-    final artist = (map['artist'] as String?)?.trim().isNotEmpty == true
-        ? (map['artist'] as String).trim()
+    final rawTitle = (map['title'] as String?)?.trim();
+    final displayName = (map['displayName'] as String?)?.trim() ?? '';
+    final path = (map['path'] as String?) ?? '';
+
+    // If title is missing or generic, fall back to file name without extension
+    final String title;
+    if (rawTitle != null &&
+        rawTitle.isNotEmpty &&
+        rawTitle != '<unknown>' &&
+        rawTitle != 'Unknown Track' &&
+        rawTitle != 'Unknown Title') {
+      title = rawTitle;
+    } else if (displayName.isNotEmpty) {
+      title = displayName.contains('.')
+          ? displayName.substring(0, displayName.lastIndexOf('.'))
+          : displayName;
+    } else if (path.isNotEmpty) {
+      final fileName = path.split('/').last;
+      title = fileName.contains('.')
+          ? fileName.substring(0, fileName.lastIndexOf('.'))
+          : (fileName.isNotEmpty ? fileName : 'Audio Track');
+    } else {
+      title = 'Audio Track';
+    }
+
+    final finalDisplayName = displayName.isNotEmpty
+        ? displayName
+        : (path.isNotEmpty ? path.split('/').last : '$title.mp3');
+
+    final rawArtist = (map['artist'] as String?)?.trim();
+    final artist = (rawArtist != null && rawArtist.isNotEmpty && rawArtist != '<unknown>')
+        ? rawArtist
         : 'Unknown Artist';
-    final album = (map['album'] as String?)?.trim().isNotEmpty == true
-        ? (map['album'] as String).trim()
+
+    final rawAlbum = (map['album'] as String?)?.trim();
+    final album = (rawAlbum != null && rawAlbum.isNotEmpty && rawAlbum != '<unknown>')
+        ? rawAlbum
         : 'Unknown Album';
+
     final albumId = (map['albumId'] as num?)?.toInt();
     final durationMs = (map['durationMs'] as num?)?.toInt() ?? 0;
     final durationInSec = (durationMs / 1000).round();
     final sizeBytes = (map['sizeBytes'] as num?)?.toInt() ?? 0;
-    final path = (map['path'] as String?) ?? '';
     final mimeType = (map['mimeType'] as String?) ?? 'audio/mpeg';
     final contentUri = map['contentUri'] as String?;
     final albumArtUri = map['albumArtUri'] as String?;
@@ -99,7 +127,7 @@ class SongModel extends Equatable {
     return SongModel(
       id: id,
       title: title,
-      displayName: displayName,
+      displayName: finalDisplayName,
       artist: artist,
       album: album,
       albumId: albumId,
@@ -120,6 +148,7 @@ class SongModel extends Equatable {
 
   static String _formatFileSize(int bytes) {
     if (bytes <= 0) return '0 KB';
+    if (bytes < 1024) return '$bytes B';
     if (bytes < 1024 * 1024) {
       return '${(bytes / 1024).toStringAsFixed(1)} KB';
     }
@@ -128,15 +157,23 @@ class SongModel extends Equatable {
 
   static String _formatAudioType(String path, String mimeType) {
     final lowerPath = path.toLowerCase();
-    if (lowerPath.endsWith('.mp3') || mimeType.contains('mpeg')) return 'MP3 Audio';
-    if (lowerPath.endsWith('.flac') || mimeType.contains('flac')) return 'FLAC Lossless';
-    if (lowerPath.endsWith('.m4a') || mimeType.contains('mp4') || mimeType.contains('m4a')) {
+    final lowerMime = mimeType.toLowerCase();
+    if (lowerPath.endsWith('.mp3') || lowerMime.contains('mpeg') || lowerMime.contains('mp3')) {
+      return 'MP3 Audio';
+    }
+    if (lowerPath.endsWith('.wav') || lowerMime.contains('wav')) return 'WAV Audio';
+    if (lowerPath.endsWith('.flac') || lowerMime.contains('flac')) return 'FLAC Lossless';
+    if (lowerPath.endsWith('.m4a') || lowerMime.contains('mp4') || lowerMime.contains('m4a')) {
       return 'M4A Audio';
     }
-    if (lowerPath.endsWith('.wav') || mimeType.contains('wav')) return 'WAV Audio';
-    if (lowerPath.endsWith('.aac') || mimeType.contains('aac')) return 'AAC Audio';
-    if (lowerPath.endsWith('.ogg') || mimeType.contains('ogg')) return 'OGG Vorbis';
-    if (lowerPath.endsWith('.opus') || mimeType.contains('opus')) return 'Opus Audio';
+    if (lowerPath.endsWith('.aac') || lowerMime.contains('aac')) return 'AAC Audio';
+    if (lowerPath.endsWith('.ogg') || lowerMime.contains('ogg')) return 'OGG Vorbis';
+    if (lowerPath.endsWith('.opus') || lowerMime.contains('opus')) return 'Opus Audio';
+    if (lowerPath.endsWith('.wma') || lowerMime.contains('wma')) return 'WMA Audio';
+    if (lowerPath.endsWith('.amr') || lowerMime.contains('amr')) return 'AMR Audio';
+    if (lowerPath.endsWith('.mid') || lowerPath.endsWith('.midi') || lowerMime.contains('midi')) {
+      return 'MIDI Audio';
+    }
     return 'Audio Track';
   }
 
@@ -190,6 +227,60 @@ class SongModel extends Equatable {
       albumArtUri: albumArtUri ?? this.albumArtUri,
       mimeType: mimeType ?? this.mimeType,
       dateAdded: dateAdded ?? this.dateAdded,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'title': title,
+      'displayName': displayName,
+      'artist': artist,
+      'album': album,
+      'albumId': albumId,
+      'duration': duration,
+      'durationInSeconds': durationInSeconds,
+      'gradientColors': gradientColors.map((c) => c.toARGB32()).toList(),
+      'isFavorite': isFavorite,
+      'bitrate': bitrate,
+      'size': size,
+      'sizeInBytes': sizeInBytes,
+      'format': format,
+      'path': path,
+      'contentUri': contentUri,
+      'albumArtUri': albumArtUri,
+      'mimeType': mimeType,
+      'dateAdded': dateAdded,
+    };
+  }
+
+  factory SongModel.fromJson(Map<String, dynamic> json) {
+    final colorList = (json['gradientColors'] as List<dynamic>?)
+        ?.map((c) => Color((c as num).toInt()))
+        .toList();
+
+    return SongModel(
+      id: json['id']?.toString() ?? '',
+      title: json['title']?.toString() ?? 'Unknown Title',
+      displayName: json['displayName']?.toString() ?? '',
+      artist: json['artist']?.toString() ?? 'Unknown Artist',
+      album: json['album']?.toString() ?? 'Unknown Album',
+      albumId: (json['albumId'] as num?)?.toInt(),
+      duration: json['duration']?.toString() ?? '00:00',
+      durationInSeconds: (json['durationInSeconds'] as num?)?.toInt() ?? 0,
+      gradientColors: (colorList != null && colorList.isNotEmpty)
+          ? colorList
+          : const [Color(0xFF6366F1), Color(0xFFA855F7)],
+      isFavorite: json['isFavorite'] == true,
+      bitrate: json['bitrate']?.toString() ?? '320 kbps',
+      size: json['size']?.toString() ?? '0 MB',
+      sizeInBytes: (json['sizeInBytes'] as num?)?.toInt() ?? 0,
+      format: json['format']?.toString() ?? 'MP3 Audio',
+      path: json['path']?.toString() ?? '',
+      contentUri: json['contentUri']?.toString(),
+      albumArtUri: json['albumArtUri']?.toString(),
+      mimeType: json['mimeType']?.toString(),
+      dateAdded: (json['dateAdded'] as num?)?.toInt(),
     );
   }
 

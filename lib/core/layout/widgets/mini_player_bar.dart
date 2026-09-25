@@ -40,7 +40,7 @@ class _MiniPlayerBarState extends State<MiniPlayerBar> {
     return GestureDetector(
       onTap: () => context.goToSongDetails(currentSong),
       child: Container(
-        margin: EdgeInsets.symmetric(horizontal: 6.w, vertical: 2.h),
+        margin: EdgeInsets.symmetric(horizontal: 6.w, vertical: 4.h),
         padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
         decoration: BoxDecoration(
           color: theme.cardColor,
@@ -100,16 +100,19 @@ class _MiniPlayerBarState extends State<MiniPlayerBar> {
               ),
             ),
             // Controls
-            Container(
-              padding: EdgeInsets.all(8.r),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: theme.primaryColor,
-              ),
-              child: Icon(
-                _isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                color: Colors.white,
-                size: 24.sp,
+            GestureDetector(
+              onTap: () => setState(() => _isPlaying = !_isPlaying),
+              child: Container(
+                padding: EdgeInsets.all(8.r),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: theme.primaryColor,
+                ),
+                child: Icon(
+                  _isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                  color: Colors.white,
+                  size: 24.sp,
+                ),
               ),
             ),
             IconButton(

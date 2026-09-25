@@ -1,16 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
+
 import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
 
 class PlaylistCreateBottomSheet extends StatefulWidget {
   final void Function(String name, List<Color> colors)? onCreate;
 
-  const PlaylistCreateBottomSheet({
-    super.key,
-    this.onCreate,
-  });
+  const PlaylistCreateBottomSheet({super.key, this.onCreate});
 
   static Future<void> show(
     BuildContext context, {
@@ -19,16 +17,12 @@ class PlaylistCreateBottomSheet extends StatefulWidget {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useRootNavigator: true,
       backgroundColor: Theme.of(context).cardColor,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
       ),
-      builder: (_) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: PlaylistCreateBottomSheet(onCreate: onCreate),
-      ),
+      builder: (_) => PlaylistCreateBottomSheet(onCreate: onCreate),
     );
   }
 
@@ -38,23 +32,6 @@ class PlaylistCreateBottomSheet extends StatefulWidget {
 }
 
 class _PlaylistCreateBottomSheetState extends State<PlaylistCreateBottomSheet> {
-  final TextEditingController _controller = TextEditingController();
-  int _selectedGradientIndex = 0;
-
-  final List<List<Color>> _presetGradients = [
-    [const Color(0xFF6366F1), const Color(0xFFA855F7)],
-    [const Color(0xFF06B6D4), const Color(0xFF3B82F6)],
-    [const Color(0xFFEF4444), const Color(0xFFF97316)],
-    [const Color(0xFF10B981), const Color(0xFF06B6D4)],
-    [const Color(0xFFEC4899), const Color(0xFF8B5CF6)],
-  ];
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -131,18 +108,13 @@ class _PlaylistCreateBottomSheetState extends State<PlaylistCreateBottomSheet> {
                         border: isSelected
                             ? Border.all(color: Colors.white, width: 2.5)
                             : null,
-                        boxShadow: isSelected
-                            ? [
-                                BoxShadow(
-                                  color: gradient.first.withValues(alpha: 0.5),
-                                  blurRadius: 8,
-                                  spreadRadius: 2,
-                                )
-                              ]
-                            : null,
                       ),
                       child: isSelected
-                          ? const Icon(Icons.check, color: Colors.white, size: 20)
+                          ? const Icon(
+                              Icons.check,
+                              color: Colors.white,
+                              size: 20,
+                            )
                           : null,
                     ),
                   );
@@ -166,9 +138,27 @@ class _PlaylistCreateBottomSheetState extends State<PlaylistCreateBottomSheet> {
                 child: const Text('Create Playlist'),
               ),
             ),
+            Gap(MediaQuery.of(context).viewInsets.bottom),
           ],
         ),
       ),
     );
+  }
+
+  final TextEditingController _controller = TextEditingController();
+  int _selectedGradientIndex = 0;
+
+  final List<List<Color>> _presetGradients = [
+    [const Color(0xFF6366F1), const Color(0xFFA855F7)],
+    [const Color(0xFF06B6D4), const Color(0xFF3B82F6)],
+    [const Color(0xFFEF4444), const Color(0xFFF97316)],
+    [const Color(0xFF10B981), const Color(0xFF06B6D4)],
+    [const Color(0xFFEC4899), const Color(0xFF8B5CF6)],
+  ];
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
 }

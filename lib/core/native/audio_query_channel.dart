@@ -7,28 +7,19 @@ enum AudioPermissionStatus {
   permanentlyDenied,
 }
 
-class RenameAudioResult {
-  final bool success;
-  final String newTitle;
-  final String newDisplayName;
-  final String newPath;
-  final bool physicalRenamed;
+class PermissionDetails {
+  final bool audioGranted;
+  final bool notificationsGranted;
 
-  const RenameAudioResult({
-    required this.success,
-    required this.newTitle,
-    required this.newDisplayName,
-    required this.newPath,
-    required this.physicalRenamed,
+  const PermissionDetails({
+    required this.audioGranted,
+    required this.notificationsGranted,
   });
 
-  factory RenameAudioResult.fromMap(Map<dynamic, dynamic> map) {
-    return RenameAudioResult(
-      success: map['success'] as bool? ?? false,
-      newTitle: map['newTitle'] as String? ?? '',
-      newDisplayName: map['newDisplayName'] as String? ?? '',
-      newPath: map['newPath'] as String? ?? '',
-      physicalRenamed: map['physicalRenamed'] as bool? ?? false,
+  factory PermissionDetails.fromMap(Map<dynamic, dynamic> map) {
+    return PermissionDetails(
+      audioGranted: map['audio'] as bool? ?? false,
+      notificationsGranted: map['notifications'] as bool? ?? false,
     );
   }
 }
@@ -39,7 +30,7 @@ class AudioQueryChannel {
 
   const AudioQueryChannel();
 
-  /// Check whether runtime audio/storage permission is granted.
+  /// Check whether runtime audio permission is granted.
   Future<AudioPermissionStatus> checkPermission() async {
     try {
       final result = await _channel.invokeMethod<String>('checkPermission');
@@ -51,7 +42,7 @@ class AudioQueryChannel {
     }
   }
 
-  /// Request runtime audio/storage permission from the user.
+  /// Request runtime audio & notification permission from the user.
   Future<AudioPermissionStatus> requestPermission() async {
     try {
       final result = await _channel.invokeMethod<String>('requestPermission');
@@ -61,6 +52,35 @@ class AudioQueryChannel {
     } catch (e) {
       throw AudioQueryException(message: 'Failed to request permissions: $e');
     }
+  }
+
+  /// Check detailed status of audio and notification permissions.
+  Future<PermissionDetails> checkPermissionDetails() async {
+    try {
+      final result =
+          await _channel.invokeMapMethod<dynamic, dynamic>('checkPermissionDetails');
+      if (result == null) {
+        final isGranted = (await checkPermission()) == AudioPermissionStatus.granted;
+        return PermissionDetails(
+          audioGranted: isGranted,
+          notificationsGranted: true,
+        );
+      }
+      return PermissionDetails.fromMap(result);
+    } catch (_) {
+      final isGranted = (await checkPermission()) == AudioPermissionStatus.granted;
+      return PermissionDetails(
+        audioGranted: isGranted,
+        notificationsGranted: true,
+      );
+    }
+  }
+
+  /// Optionally request notification permission.
+  Future<void> requestNotificationPermission() async {
+    try {
+      await _channel.invokeMethod('requestNotificationPermission');
+    } catch (_) {}
   }
 
   /// Open Android App Info settings screen (used if permanently denied).
@@ -74,7 +94,7 @@ class AudioQueryChannel {
 
   /// Fetch audio files via native Android MediaStore ContentResolver.
   Future<List<Map<String, dynamic>>> queryAudioFiles({
-    int minDurationMs = 5000,
+    int minDurationMs = 0,
     String sortBy = 'DATE_ADDED',
     String sortOrder = 'DESC',
   }) async {
@@ -122,64 +142,7 @@ class AudioQueryChannel {
       );
       return result;
     } catch (_) {
-      // Thumbnail retrieval failures should not break the app; fallback gracefully
       return null;
-    }
-  }
-
-  /// Rename an audio file directly on external storage and update MediaStore.
-  Future<RenameAudioResult> renameAudio({
-    required int songId,
-    required String path,
-    required String newName,
-  }) async {
-    try {
-      final result = await _channel.invokeMapMethod<dynamic, dynamic>(
-        'renameAudio',
-        {
-          'songId': songId,
-          'path': path,
-          'newName': newName,
-        },
-      );
-
-      if (result == null) {
-        throw const AudioRenameException(
-          message: 'Unknown error occurred while renaming the file.',
-        );
-      }
-
-      return RenameAudioResult.fromMap(result);
-    } on PlatformException catch (e) {
-      throw AudioExceptionHandler.fromPlatformException(e);
-    } catch (e) {
-      throw AudioRenameException(
-        message: 'Could not complete rename operation: $e',
-      );
-    }
-  }
-
-  /// Delete an audio file directly from external storage and MediaStore.
-  Future<bool> deleteAudio({
-    required int songId,
-    required String path,
-  }) async {
-    try {
-      final result = await _channel.invokeMapMethod<dynamic, dynamic>(
-        'deleteAudio',
-        {
-          'songId': songId,
-          'path': path,
-        },
-      );
-
-      return (result?['success'] as bool?) ?? false;
-    } on PlatformException catch (e) {
-      throw AudioExceptionHandler.fromPlatformException(e);
-    } catch (e) {
-      throw AudioDeleteException(
-        message: 'Could not delete audio file: $e',
-      );
     }
   }
 

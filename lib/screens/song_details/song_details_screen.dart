@@ -6,7 +6,6 @@ import 'package:gap/gap.dart';
 import '../../config/routes/app_routes.dart';
 import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
-import '../../core/widgets/delete_confirm_bottom_sheet.dart';
 import '../../core/widgets/song_details_bottom_sheet.dart';
 import '../../data/models/song_model.dart';
 import '../../logic/audio/audio_library_cubit.dart';
@@ -93,34 +92,6 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
     SongDetailsBottomSheet.show(
       context,
       song: _currentSong,
-      onRename: (newName) async {
-        final success = await context.read<AudioLibraryCubit>().renameSong(
-          _currentSong,
-          newName,
-        );
-        if (success && mounted) {
-          setState(() {
-            _currentSong = _currentSong.copyWith(title: newName);
-          });
-        }
-      },
-      onDelete: () {
-        DeleteConfirmBottomSheet.show(
-          context,
-          title: 'Remove Audio File',
-          message:
-              'Are you sure you want to remove "${_currentSong.title}" from your device storage?',
-          confirmLabel: 'Delete',
-          onConfirm: () async {
-            final success = await context.read<AudioLibraryCubit>().deleteSong(
-              _currentSong,
-            );
-            if (success && mounted) {
-              context.popBack();
-            }
-          },
-        );
-      },
     );
   }
 

@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import '../../core/enums/filter_type.dart';
 import '../../data/models/song_model.dart';
+import '../../core/native/audio_query_channel.dart';
 
 enum AudioLibraryStatus {
   initial,
@@ -21,6 +22,7 @@ class AudioLibraryState extends Equatable {
   final int minDurationSeconds;
   final String? errorMessage;
   final String? userMessage;
+  final PermissionDetails? permissionsStatus;
 
   const AudioLibraryState({
     this.status = AudioLibraryStatus.initial,
@@ -29,9 +31,10 @@ class AudioLibraryState extends Equatable {
     this.filter = SongFilterType.all,
     this.isAscending = true,
     this.searchQuery = '',
-    this.minDurationSeconds = 5,
+    this.minDurationSeconds = 0,
     this.errorMessage,
     this.userMessage,
+    this.permissionsStatus,
   });
 
   bool get isLoading => status == AudioLibraryStatus.loading;
@@ -40,6 +43,7 @@ class AudioLibraryState extends Equatable {
       status == AudioLibraryStatus.permissionPermanentlyDenied;
   bool get isPermanentlyDenied =>
       status == AudioLibraryStatus.permissionPermanentlyDenied;
+  List<SongModel> get favorites => songs.where((s) => s.isFavorite).toList();
 
   AudioLibraryState copyWith({
     AudioLibraryStatus? status,
@@ -53,6 +57,7 @@ class AudioLibraryState extends Equatable {
     bool clearError = false,
     String? userMessage,
     bool clearUserMessage = false,
+    PermissionDetails? permissionsStatus,
   }) {
     return AudioLibraryState(
       status: status ?? this.status,
@@ -65,6 +70,7 @@ class AudioLibraryState extends Equatable {
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       userMessage:
           clearUserMessage ? null : (userMessage ?? this.userMessage),
+      permissionsStatus: permissionsStatus ?? this.permissionsStatus,
     );
   }
 
@@ -79,5 +85,6 @@ class AudioLibraryState extends Equatable {
         minDurationSeconds,
         errorMessage,
         userMessage,
+        permissionsStatus,
       ];
 }

@@ -7,10 +7,8 @@ import '../../config/routes/app_routes.dart';
 import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
 import '../../core/enums/filter_type.dart';
-import '../../core/widgets/delete_confirm_bottom_sheet.dart';
 import '../../core/widgets/shimmer_card.dart';
 import '../../core/widgets/song_tile.dart';
-import '../../data/models/song_model.dart';
 import '../../logic/audio/audio_library_cubit.dart';
 import '../../logic/audio/audio_library_state.dart';
 import 'widgets/home_app_bar.dart';
@@ -50,19 +48,6 @@ class _HomeScreenState extends State<HomeScreen> {
         context.read<AudioLibraryCubit>().search('');
       }
     });
-  }
-
-  void _confirmDeleteSong(SongModel song) {
-    DeleteConfirmBottomSheet.show(
-      context,
-      title: 'Remove Audio File',
-      message:
-          'Are you sure you want to remove "${song.title}" from your device storage?',
-      confirmLabel: 'Delete',
-      onConfirm: () {
-        context.read<AudioLibraryCubit>().deleteSong(song);
-      },
-    );
   }
 
   @override
@@ -237,18 +222,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       color: theme.primaryColor,
                       child: ListView.builder(
                         itemCount: songs.length,
-                        physics: const AlwaysScrollableScrollPhysics(
-                          parent: BouncingScrollPhysics(),
-                        ),
                         itemBuilder: (context, index) {
                           final song = songs[index];
                           return SongTile(
                             song: song,
                             onTap: () => context.goToSongDetails(song),
                             onFavoriteToggle: () => cubit.toggleFavorite(song),
-                            onRename: (newName) =>
-                                cubit.renameSong(song, newName),
-                            onDelete: () => _confirmDeleteSong(song),
                           );
                         },
                       ),

@@ -33,7 +33,10 @@ abstract final class DiInjector {
       () => ThemeCubit(sl<PreferenceService>()),
     );
     sl.registerLazySingleton<AudioLibraryCubit>(
-      () => AudioLibraryCubit(sl<AudioRepository>()),
+      () => AudioLibraryCubit(
+        sl<AudioRepository>(),
+        sl<PreferenceService>(),
+      ),
     );
   }
 }

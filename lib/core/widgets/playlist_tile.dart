@@ -104,13 +104,20 @@ class PlaylistTile extends StatelessWidget {
               ),
               Gap(8.w),
               // Play icon or more actions
-              IconButton(
-                icon: Icon(
-                  Icons.play_circle_fill_rounded,
-                  color: theme.primaryColor,
-                  size: 36.sp,
+              GestureDetector(
+                onTap: onTap,
+                child: Container(
+                  padding: REdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: theme.primaryColor,
+                  ),
+                  child: Icon(
+                    Icons.play_arrow_rounded,
+                    color: Colors.white,
+                    size: 30.sp,
+                  ),
                 ),
-                onPressed: onTap,
               ),
             ],
           ),
