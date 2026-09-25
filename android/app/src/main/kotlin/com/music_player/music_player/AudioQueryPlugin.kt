@@ -23,7 +23,8 @@ import java.util.concurrent.Executors
 
 class AudioQueryPlugin(
     private val activity: Activity,
-    private val channel: MethodChannel
+    private val channel: MethodChannel,
+    private var initialAudioUri: String? = null
 ) : MethodChannel.MethodCallHandler {
 
     private val executor = Executors.newCachedThreadPool()
@@ -37,6 +38,12 @@ class AudioQueryPlugin(
 
     init {
         channel.setMethodCallHandler(this)
+    }
+
+    fun handleIncomingAudioUri(uri: String) {
+        activity.runOnUiThread {
+            channel.invokeMethod("onAudioFileOpened", uri)
+        }
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -55,9 +62,23 @@ class AudioQueryPlugin(
             "getAudioThumbnail" -> {
                 val songId = (call.argument<Number>("songId"))?.toLong() ?: 0L
                 val albumId = (call.argument<Number>("albumId"))?.toLong() ?: 0L
+                val path = call.argument<String>("path") ?: ""
                 val width = call.argument<Int>("width") ?: 300
                 val height = call.argument<Int>("height") ?: 300
-                getAudioThumbnail(songId, albumId, width, height, result)
+                getAudioThumbnail(songId, albumId, path, width, height, result)
+            }
+            "getInitialAudioUri" -> {
+                val uri = initialAudioUri
+                initialAudioUri = null
+                result.success(uri)
+            }
+            "resolveAudioUri" -> {
+                val uri = call.argument<String>("uri")
+                if (uri.isNullOrEmpty()) {
+                    result.error("INVALID_URI", "URI cannot be empty", null)
+                } else {
+                    resolveAudioUri(uri, result)
+                }
             }
             else -> result.notImplemented()
         }
@@ -380,6 +401,7 @@ class AudioQueryPlugin(
     private fun getAudioThumbnail(
         songId: Long,
         albumId: Long,
+        path: String,
         width: Int,
         height: Int,
         result: MethodChannel.Result
@@ -407,6 +429,22 @@ class AudioQueryPlugin(
                     } catch (_: Exception) {}
                 }
 
+                // 3. Fallback to MediaMetadataRetriever embedded picture from file path
+                if (bitmap == null && path.isNotBlank()) {
+                    try {
+                        val file = File(path)
+                        if (file.exists() && file.canRead()) {
+                            val retriever = android.media.MediaMetadataRetriever()
+                            retriever.setDataSource(path)
+                            val artBytes = retriever.embeddedPicture
+                            retriever.release()
+                            if (artBytes != null) {
+                                bitmap = BitmapFactory.decodeByteArray(artBytes, 0, artBytes.size)
+                            }
+                        }
+                    } catch (_: Exception) {}
+                }
+
                 val finalBitmap = bitmap
                 if (finalBitmap != null) {
                     val stream = ByteArrayOutputStream()
@@ -429,4 +467,102 @@ class AudioQueryPlugin(
     }
 
 
+    // -------------------------------------------------------------
+    // External Audio URI Resolution (Intent / Explorer)
+    // -------------------------------------------------------------
+
+    private fun resolveAudioUri(uriStr: String, result: MethodChannel.Result) {
+        executor.execute {
+            try {
+                val uri = Uri.parse(uriStr)
+                val contentResolver = activity.contentResolver
+                var title: String? = null
+                var artist: String? = null
+                var album: String? = null
+                var durationMs = 0L
+                var bitrate = "320 kbps"
+                var sizeBytes = 0L
+                var mimeType: String? = null
+                var displayName: String? = null
+
+                // Try querying display name and size from content resolver
+                try {
+                    val cursor = contentResolver.query(uri, null, null, null, null)
+                    cursor?.use {
+                        if (it.moveToFirst()) {
+                            val nameIdx = it.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                            if (nameIdx >= 0) {
+                                displayName = it.getString(nameIdx)
+                            }
+                            val sizeIdx = it.getColumnIndex(android.provider.OpenableColumns.SIZE)
+                            if (sizeIdx >= 0) {
+                                sizeBytes = it.getLong(sizeIdx)
+                            }
+                        }
+                    }
+                } catch (_: Exception) {}
+
+                // Try MediaMetadataRetriever
+                try {
+                    val retriever = android.media.MediaMetadataRetriever()
+                    if (uri.scheme == "content") {
+                        retriever.setDataSource(activity, uri)
+                    } else if (uri.path != null) {
+                        retriever.setDataSource(uri.path)
+                    }
+                    title = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_TITLE)
+                    artist = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_ARTIST)
+                    album = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_ALBUM)
+                    val durStr = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)
+                    if (!durStr.isNullOrEmpty()) {
+                        durationMs = durStr.toLongOrNull() ?: 0L
+                    }
+                    val brStr = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_BITRATE)
+                    if (!brStr.isNullOrEmpty()) {
+                        val brInt = (brStr.toIntOrNull() ?: 0) / 1000
+                        if (brInt > 0) bitrate = "$brInt kbps"
+                    }
+                    mimeType = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_MIMETYPE)
+                    retriever.release()
+                } catch (_: Exception) {}
+
+                if (displayName.isNullOrBlank()) {
+                    displayName = uri.lastPathSegment ?: "Audio Track"
+                }
+
+                val finalTitle = if (!title.isNullOrBlank()) {
+                    title
+                } else if (!displayName.isNullOrBlank()) {
+                    if (displayName!!.contains(".")) displayName!!.substringBeforeLast(".") else displayName!!
+                } else {
+                    "Audio Track"
+                }
+
+                val finalArtist = if (!artist.isNullOrBlank() && artist != "<unknown>") artist else "Unknown Artist"
+                val finalAlbum = if (!album.isNullOrBlank() && album != "<unknown>") album else "External Audio"
+                val finalMime = mimeType ?: contentResolver.getType(uri) ?: "audio/mpeg"
+
+                val map = HashMap<String, Any?>()
+                map["id"] = "intent_${uri.hashCode()}"
+                map["title"] = finalTitle
+                map["displayName"] = displayName
+                map["artist"] = finalArtist
+                map["album"] = finalAlbum
+                map["duration"] = durationMs
+                map["size"] = sizeBytes
+                map["path"] = if (uri.scheme == "file") (uri.path ?: uriStr) else uriStr
+                map["contentUri"] = uriStr
+                map["mimeType"] = finalMime
+                map["bitrate"] = bitrate
+
+                activity.runOnUiThread {
+                    result.success(map)
+                }
+            } catch (e: Exception) {
+                activity.runOnUiThread {
+                    result.error("ERR_RESOLVE", "Failed to resolve audio uri: ${e.message}", null)
+                }
+            }
+        }
+    }
 }

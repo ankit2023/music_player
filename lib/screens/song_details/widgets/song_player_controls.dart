@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+
 import '../../../config/theme/app_colors.dart';
+import '../../../logic/audio/audio_player_handler.dart';
 
 class SongPlayerControls extends StatelessWidget {
   final bool isPlaying;
   final bool isShuffle;
-  final bool isRepeat;
+  final PlayerRepeatMode repeatMode;
   final VoidCallback onPlayPause;
   final VoidCallback onPrevious;
   final VoidCallback onNext;
@@ -16,7 +18,7 @@ class SongPlayerControls extends StatelessWidget {
     super.key,
     required this.isPlaying,
     required this.isShuffle,
-    required this.isRepeat,
+    required this.repeatMode,
     required this.onPlayPause,
     required this.onPrevious,
     required this.onNext,
@@ -32,6 +34,28 @@ class SongPlayerControls extends StatelessWidget {
     final textSecondary =
         theme.textTheme.bodyMedium?.color ?? AppColors.darkTextSecondary;
 
+    final IconData repeatIcon;
+    final Color repeatColor;
+    final String repeatTooltip;
+
+    switch (repeatMode) {
+      case PlayerRepeatMode.off:
+        repeatIcon = Icons.repeat_rounded;
+        repeatColor = textSecondary;
+        repeatTooltip = 'Repeat Off (Tap to Repeat All)';
+        break;
+      case PlayerRepeatMode.all:
+        repeatIcon = Icons.repeat_rounded;
+        repeatColor = theme.primaryColor;
+        repeatTooltip = 'Repeat All (Tap for Single Repeat)';
+        break;
+      case PlayerRepeatMode.one:
+        repeatIcon = Icons.repeat_one_rounded;
+        repeatColor = theme.primaryColor;
+        repeatTooltip = 'Single Repeat (Tap to Turn Off)';
+        break;
+    }
+
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: 24.w),
       child: Row(
@@ -43,6 +67,7 @@ class SongPlayerControls extends StatelessWidget {
               color: isShuffle ? theme.primaryColor : textSecondary,
               size: 24.sp,
             ),
+            tooltip: isShuffle ? 'Shuffle On' : 'Shuffle Off',
             onPressed: onToggleShuffle,
           ),
           IconButton(
@@ -51,6 +76,7 @@ class SongPlayerControls extends StatelessWidget {
               color: textPrimary,
               size: 38.sp,
             ),
+            tooltip: 'Previous Track',
             onPressed: onPrevious,
           ),
           // Big Play/Pause Button
@@ -62,19 +88,9 @@ class SongPlayerControls extends StatelessWidget {
               decoration: BoxDecoration(
                 color: theme.primaryColor,
                 shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: theme.primaryColor.withValues(alpha: 0.45),
-                    blurRadius: 20,
-                    spreadRadius: 2,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
               ),
               child: Icon(
-                isPlaying
-                    ? Icons.pause_rounded
-                    : Icons.play_arrow_rounded,
+                isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
                 color: Colors.white,
                 size: 40.sp,
               ),
@@ -86,14 +102,12 @@ class SongPlayerControls extends StatelessWidget {
               color: textPrimary,
               size: 38.sp,
             ),
+            tooltip: 'Next Track',
             onPressed: onNext,
           ),
           IconButton(
-            icon: Icon(
-              isRepeat ? Icons.repeat_one_rounded : Icons.repeat_rounded,
-              color: isRepeat ? theme.primaryColor : textSecondary,
-              size: 24.sp,
-            ),
+            icon: Icon(repeatIcon, color: repeatColor, size: 26.sp),
+            tooltip: repeatTooltip,
             onPressed: onToggleRepeat,
           ),
         ],

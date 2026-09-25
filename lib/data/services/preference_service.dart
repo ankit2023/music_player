@@ -99,4 +99,36 @@ class PreferenceService {
       await _prefs.setString(AppKeys.savedSongsJson, jsonEncode(list));
     } catch (_) {}
   }
+
+  // -------------------------------------------------------------
+  // Filter Settings Persistence
+  // -------------------------------------------------------------
+
+  int getMinDurationSeconds() {
+    return _prefs.getInt('settings_min_duration_seconds') ?? 0;
+  }
+
+  Future<void> saveMinDurationSeconds(int seconds) async {
+    await _prefs.setInt('settings_min_duration_seconds', seconds);
+  }
+
+  List<String> getExcludedFolders() {
+    return _prefs.getStringList('settings_excluded_folders') ?? [];
+  }
+
+  Future<void> saveExcludedFolders(List<String> folders) async {
+    await _prefs.setStringList('settings_excluded_folders', folders);
+  }
+
+  // -------------------------------------------------------------
+  // Playlists Persistence (Redundant SharedPreferences Backup)
+  // -------------------------------------------------------------
+
+  String? getPlaylistsJson() {
+    return _prefs.getString('playlists_json_string');
+  }
+
+  Future<void> savePlaylistsJson(String jsonString) async {
+    await _prefs.setString('playlists_json_string', jsonString);
+  }
 }

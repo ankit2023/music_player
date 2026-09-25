@@ -5,6 +5,8 @@ import 'package:gap/gap.dart';
 import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
 import '../../data/models/song_model.dart';
+import 'select_playlist_bottom_sheet.dart';
+import 'song_artwork_widget.dart';
 
 class SongDetailsBottomSheet extends StatelessWidget {
   final SongModel song;
@@ -60,22 +62,10 @@ class SongDetailsBottomSheet extends StatelessWidget {
             Gap(20.h),
             Row(
               children: [
-                Container(
-                  width: 52.r,
-                  height: 52.r,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: song.gradientColors,
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(14.r),
-                  ),
-                  child: const Icon(
-                    Icons.music_note_rounded,
-                    color: Colors.white,
-                    size: 28,
-                  ),
+                SongArtworkWidget(
+                  song: song,
+                  size: 52.r,
+                  borderRadius: BorderRadius.circular(14.r),
                 ),
                 Gap(16.w),
                 Expanded(
@@ -134,7 +124,35 @@ class SongDetailsBottomSheet extends StatelessWidget {
                 icon: Icons.link_rounded,
                 isPath: true,
               ),
-            Gap(8.h),
+            Gap(16.h),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  SelectPlaylistBottomSheet.show(context, song: song);
+                },
+                style: OutlinedButton.styleFrom(
+                  padding: EdgeInsets.symmetric(vertical: 12.h),
+                  side: BorderSide(
+                    color: theme.primaryColor.withValues(alpha: 0.5),
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14.r),
+                  ),
+                ),
+                icon: Icon(
+                  Icons.playlist_add_rounded,
+                  color: theme.primaryColor,
+                  size: 22.sp,
+                ),
+                label: Text(
+                  'Add to Playlist',
+                  style: AppTypography.titleSmall(theme.primaryColor),
+                ),
+              ),
+            ),
+            Gap(12.h),
           ],
         ),
       ),

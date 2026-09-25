@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -107,8 +108,23 @@ abstract final class AppRouter {
         name: AppRoute.playlistSongs.name,
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) {
-          final playlist = state.extra as PlaylistModel?;
-          return PlaylistSongsScreen(playlist: playlist);
+          final extra = state.extra;
+          Map<String, dynamic>? extraMap;
+          PlaylistModel? playlist;
+          if (extra is PlaylistModel) {
+            playlist = extra;
+          } else if (extra is Map<String, dynamic>) {
+            extraMap = extra;
+          }
+
+          final q = state.uri.queryParameters;
+          return PlaylistSongsScreen(
+            playlistId: q['id'],
+            name: q['name'],
+            description: q['description'],
+            extraData: extraMap,
+            playlist: playlist,
+          );
         },
       ),
       GoRoute(
@@ -116,8 +132,32 @@ abstract final class AppRouter {
         name: AppRoute.songDetails.name,
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) {
-          final song = state.extra as SongModel?;
-          return SongDetailsScreen(song: song);
+          final extra = state.extra;
+          SongModel? song;
+          if (extra is SongModel) {
+            song = extra;
+          } else if (extra is Map<String, dynamic>) {
+            try {
+              song = SongModel.fromJson(extra);
+            } catch (_) {}
+          }
+
+          final q = state.uri.queryParameters;
+          return SongDetailsScreen(
+            songId: q['id'],
+            title: q['title'],
+            artist: q['artist'],
+            album: q['album'],
+            duration: q['duration'],
+            durationInSeconds: int.tryParse(q['durationInSeconds'] ?? ''),
+            path: q['path'],
+            contentUri: q['contentUri'],
+            albumArtUri: q['albumArtUri'],
+            size: q['size'],
+            bitrate: q['bitrate'],
+            format: q['format'],
+            song: song,
+          );
         },
       ),
 

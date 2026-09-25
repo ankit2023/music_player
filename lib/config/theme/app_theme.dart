@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import 'app_colors.dart';
@@ -52,6 +53,10 @@ abstract final class AppTheme {
         centerTitle: false,
         titleTextStyle: AppTypography.titleLarge(textPrimary),
         iconTheme: IconThemeData(color: textPrimary, size: 22.sp),
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+        ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: surfaceColor,

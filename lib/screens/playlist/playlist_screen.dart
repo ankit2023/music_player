@@ -6,11 +6,13 @@ import 'package:gap/gap.dart';
 import '../../config/routes/app_routes.dart';
 import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
+import '../../core/widgets/delete_confirm_bottom_sheet.dart';
 import '../../core/widgets/playlist_create_bottom_sheet.dart';
 import '../../core/widgets/playlist_tile.dart';
 import '../../core/widgets/shimmer_card.dart';
 import '../../data/models/playlist_model.dart';
-import '../../logic/audio/audio_library_cubit.dart';
+import '../../logic/playlist/playlist_cubit.dart';
+import '../../logic/playlist/playlist_state.dart';
 
 class PlaylistScreen extends StatefulWidget {
   const PlaylistScreen({super.key});
@@ -20,8 +22,6 @@ class PlaylistScreen extends StatefulWidget {
 }
 
 class _PlaylistScreenState extends State<PlaylistScreen> {
-  final bool _isLoading = false;
-  final List<PlaylistModel> _playlists = [];
   bool _initialized = false;
 
   @override
@@ -29,19 +29,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     super.didChangeDependencies();
     if (!_initialized) {
       _initialized = true;
-      final songs = context.read<AudioLibraryCubit>().state.songs;
-      if (songs.isNotEmpty) {
-        _playlists.add(
-          PlaylistModel(
-            id: 'p_all',
-            name: 'Device Library',
-            description: 'All audio tracks scanned from device storage.',
-            gradientColors: const [Color(0xFF6366F1), Color(0xFFA855F7)],
-            icon: Icons.graphic_eq_rounded,
-            songs: songs,
-          ),
-        );
-      }
+      context.read<PlaylistCubit>().loadPlaylists();
     }
   }
 
@@ -49,20 +37,25 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     PlaylistCreateBottomSheet.show(
       context,
       onCreate: (name, colors) {
-        final songs = context.read<AudioLibraryCubit>().state.songs;
-        setState(() {
-          _playlists.insert(
-            0,
-            PlaylistModel(
-              id: 'p_${DateTime.now().millisecondsSinceEpoch}',
-              name: name,
-              description: 'Custom playlist created by you.',
-              gradientColors: colors,
-              icon: Icons.album_rounded,
-              songs: songs.take(10).toList(),
-            ),
-          );
-        });
+        context.read<PlaylistCubit>().createPlaylist(
+              name,
+              colors,
+              initialSongs: const [],
+            );
+      },
+    );
+  }
+
+  void _confirmDelete(PlaylistModel playlist) {
+    DeleteConfirmBottomSheet.show(
+      context,
+      title: 'Delete Playlist',
+      message:
+          'Are you sure you want to delete "${playlist.name}"? This action cannot be undone.',
+      confirmLabel: 'Delete',
+      isPermanent: true,
+      onConfirm: () {
+        context.read<PlaylistCubit>().deletePlaylist(playlist.id);
       },
     );
   }
@@ -113,14 +106,20 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
           Gap(6.w),
         ],
       ),
-      body: _isLoading
-          ? ListView.builder(
+      body: BlocBuilder<PlaylistCubit, PlaylistState>(
+        builder: (context, state) {
+          if (state.status == PlaylistStatus.loading) {
+            return ListView.builder(
               padding: EdgeInsets.symmetric(horizontal: 16.w),
               itemCount: 3,
               itemBuilder: (_, _) => const ShimmerCard.playlistTile(),
-            )
-          : _playlists.isEmpty
-          ? Center(
+            );
+          }
+
+          final playlists = state.playlists;
+
+          if (playlists.isEmpty) {
+            return Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -141,24 +140,31 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                   ),
                 ],
               ),
-            )
-          : RefreshIndicator(
-              onRefresh: () async {},
-              child: ListView.builder(
-                padding: EdgeInsets.symmetric(horizontal: 16.w),
-                itemCount: _playlists.length,
-                itemBuilder: (context, index) {
-                  final playlist = _playlists[index];
-                  return Padding(
-                    padding: EdgeInsets.only(bottom: 8.h),
-                    child: PlaylistTile(
-                      playlist: playlist,
-                      onTap: () => context.goToPlaylistSongs(playlist),
-                    ),
-                  );
-                },
-              ),
+            );
+          }
+
+          return RefreshIndicator(
+            onRefresh: () async {
+              context.read<PlaylistCubit>().loadPlaylists();
+            },
+            child: ListView.builder(
+              padding: EdgeInsets.symmetric(horizontal: 16.w),
+              itemCount: playlists.length,
+              itemBuilder: (context, index) {
+                final playlist = playlists[index];
+                return Padding(
+                  padding: EdgeInsets.only(bottom: 8.h),
+                  child: PlaylistTile(
+                    playlist: playlist,
+                    onTap: () => context.goToPlaylistSongs(playlist),
+                    onDelete: () => _confirmDelete(playlist),
+                  ),
+                );
+              },
             ),
+          );
+        },
+      ),
     );
   }
 }

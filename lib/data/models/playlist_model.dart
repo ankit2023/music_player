@@ -39,6 +39,39 @@ class PlaylistModel extends Equatable {
     );
   }
 
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'name': name,
+      'description': description,
+      'gradientColors': gradientColors.map((c) => c.toARGB32()).toList(),
+      'iconCodePoint': icon.codePoint,
+      'songs': songs.map((s) => s.toJson()).toList(),
+    };
+  }
+
+  factory PlaylistModel.fromJson(Map<String, dynamic> json) {
+    final colorsList = (json['gradientColors'] as List<dynamic>?)
+        ?.map((c) => Color((c as num).toInt()))
+        .toList();
+    final songsList = (json['songs'] as List<dynamic>?)
+        ?.map((s) => SongModel.fromJson(s as Map<String, dynamic>))
+        .toList();
+    final iconCode = (json['iconCodePoint'] as num?)?.toInt() ?? Icons.album_rounded.codePoint;
+
+    return PlaylistModel(
+      id: json['id']?.toString() ?? '',
+      name: json['name']?.toString() ?? 'Playlist',
+      description: json['description']?.toString() ?? '',
+      gradientColors: (colorsList != null && colorsList.isNotEmpty)
+          ? colorsList
+          : const [Color(0xFF6366F1), Color(0xFFA855F7)],
+      // ignore: non_const_argument_for_const_parameter
+      icon: IconData(iconCode, fontFamily: 'MaterialIcons'),
+      songs: songsList ?? [],
+    );
+  }
+
   @override
   List<Object?> get props => [
         id,

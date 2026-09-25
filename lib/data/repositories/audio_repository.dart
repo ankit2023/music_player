@@ -29,4 +29,13 @@ abstract class AudioRepository {
 
   /// Retrieve high-res or thumbnail artwork bytes for a given song
   Future<Uint8List?> getSongThumbnail(SongModel song, {int width = 300, int height = 300});
+
+  /// Get initial audio URI if launched via an external intent (e.g. from File Explorer)
+  Future<String?> getInitialAudioUri();
+
+  /// Resolve audio file metadata from an external URI
+  Future<SongModel?> resolveExternalAudioUri(String uri);
+
+  /// Set listener for incoming audio file intents while app is active
+  void setIncomingAudioListener(void Function(String uri) onUri);
 }

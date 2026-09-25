@@ -20,6 +20,8 @@ class AudioLibraryState extends Equatable {
   final bool isAscending;
   final String searchQuery;
   final int minDurationSeconds;
+  final List<String> availableFolders;
+  final List<String> excludedFolders;
   final String? errorMessage;
   final String? userMessage;
   final PermissionDetails? permissionsStatus;
@@ -32,6 +34,8 @@ class AudioLibraryState extends Equatable {
     this.isAscending = true,
     this.searchQuery = '',
     this.minDurationSeconds = 0,
+    this.availableFolders = const [],
+    this.excludedFolders = const [],
     this.errorMessage,
     this.userMessage,
     this.permissionsStatus,
@@ -53,6 +57,8 @@ class AudioLibraryState extends Equatable {
     bool? isAscending,
     String? searchQuery,
     int? minDurationSeconds,
+    List<String>? availableFolders,
+    List<String>? excludedFolders,
     String? errorMessage,
     bool clearError = false,
     String? userMessage,
@@ -67,6 +73,8 @@ class AudioLibraryState extends Equatable {
       isAscending: isAscending ?? this.isAscending,
       searchQuery: searchQuery ?? this.searchQuery,
       minDurationSeconds: minDurationSeconds ?? this.minDurationSeconds,
+      availableFolders: availableFolders ?? this.availableFolders,
+      excludedFolders: excludedFolders ?? this.excludedFolders,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       userMessage:
           clearUserMessage ? null : (userMessage ?? this.userMessage),
@@ -83,6 +91,8 @@ class AudioLibraryState extends Equatable {
         isAscending,
         searchQuery,
         minDurationSeconds,
+        availableFolders,
+        excludedFolders,
         errorMessage,
         userMessage,
         permissionsStatus,

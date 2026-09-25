@@ -25,11 +25,38 @@ extension NavigationContextExtensions on BuildContext {
   void goToSettings() => goNamed(AppRoute.settings.name);
 
   void goToPlaylistSongs(PlaylistModel playlist) {
-    pushNamed(AppRoute.playlistSongs.name, extra: playlist);
+    pushNamed(
+      AppRoute.playlistSongs.name,
+      queryParameters: {
+        'id': playlist.id,
+        'name': playlist.name,
+        'description': playlist.description,
+      },
+      extra: playlist.toJson(),
+    );
   }
 
   void goToSongDetails(SongModel song) {
-    pushNamed(AppRoute.songDetails.name, extra: song);
+    pushNamed(
+      AppRoute.songDetails.name,
+      queryParameters: {
+        'id': song.id,
+        'title': song.title,
+        'artist': song.artist,
+        'album': song.album,
+        'duration': song.duration,
+        'durationInSeconds': song.durationInSeconds.toString(),
+        if (song.path.isNotEmpty) 'path': song.path,
+        if (song.contentUri != null && song.contentUri!.isNotEmpty)
+          'contentUri': song.contentUri!,
+        if (song.albumArtUri != null && song.albumArtUri!.isNotEmpty)
+          'albumArtUri': song.albumArtUri!,
+        'size': song.size,
+        'bitrate': song.bitrate,
+        'format': song.format,
+      },
+      extra: song.toJson(),
+    );
   }
 
   void goToPermission() => pushNamed(AppRoute.permission.name);

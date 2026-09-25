@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
+
 import '../../../config/theme/app_colors.dart';
 import '../../../config/theme/app_typography.dart';
 
@@ -62,51 +63,7 @@ class PermissionCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: AppTypography.titleSmall(textPrimary),
-                      ),
-                    ),
-                    Container(
-                      padding: EdgeInsets.symmetric(
-                          horizontal: 8.w, vertical: 3.h),
-                      decoration: BoxDecoration(
-                        color: isGranted
-                            ? AppColors.success.withValues(alpha: 0.15)
-                            : theme.primaryColor.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(8.r),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            isGranted
-                                ? Icons.check_circle_rounded
-                                : Icons.lock_outline_rounded,
-                            color: isGranted
-                                ? AppColors.success
-                                : theme.primaryColor,
-                            size: 13.sp,
-                          ),
-                          Gap(4.w),
-                          Text(
-                            isGranted
-                                ? (badgeText ?? 'Granted')
-                                : 'Required',
-                            style: AppTypography.labelSmall(
-                              isGranted
-                                  ? AppColors.success
-                                  : theme.primaryColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+                Text(title, style: AppTypography.titleSmall(textPrimary)),
                 Gap(6.h),
                 Text(
                   description,

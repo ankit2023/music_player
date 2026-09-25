@@ -6,10 +6,12 @@ import 'package:gap/gap.dart';
 import '../../config/routes/app_routes.dart';
 import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
+import '../../core/utils/di_injector.dart';
 import '../../core/widgets/delete_confirm_bottom_sheet.dart';
 import '../../core/widgets/song_tile.dart';
 import '../../data/models/song_model.dart';
 import '../../logic/audio/audio_library_cubit.dart';
+import '../../logic/audio/audio_player_handler.dart';
 import 'widgets/saved_empty_state.dart';
 
 class SavedScreen extends StatefulWidget {
@@ -75,19 +77,31 @@ class _SavedScreenState extends State<SavedScreen> {
       ),
       body: displayedFavorites.isEmpty
           ? const SavedEmptyState()
-          : RefreshIndicator(
-              onRefresh: () async {},
-              child: ListView.builder(
-                itemCount: displayedFavorites.length,
-                itemBuilder: (context, index) {
-                  final song = displayedFavorites[index];
-                  return SongTile(
-                    song: song,
-                    onTap: () => context.goToSongDetails(song),
-                    onFavoriteToggle: () => _removeFromFavorites(song),
-                  );
-                },
-              ),
+          : StreamBuilder<SongModel?>(
+              stream: sl<AudioPlayerHandler>().currentSongStream,
+              initialData: sl<AudioPlayerHandler>().currentSong,
+              builder: (context, songSnap) {
+                final currentPlayingId = songSnap.data?.id;
+
+                return ListView.builder(
+                  itemCount: displayedFavorites.length,
+                  itemBuilder: (context, index) {
+                    final song = displayedFavorites[index];
+                    return SongTile(
+                      song: song,
+                      isPlaying: currentPlayingId == song.id,
+                      onTap: () {
+                        sl<AudioPlayerHandler>().playSong(
+                          song,
+                          queue: displayedFavorites,
+                        );
+                        context.goToSongDetails(song);
+                      },
+                      onFavoriteToggle: () => _removeFromFavorites(song),
+                    );
+                  },
+                );
+              },
             ),
     );
   }

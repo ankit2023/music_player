@@ -74,9 +74,31 @@ class AudioRepositoryImpl implements AudioRepository {
     return _channel.getAudioThumbnail(
       songId: songId,
       albumId: albumId,
+      path: song.path,
       width: width,
       height: height,
     );
+  }
+
+  @override
+  Future<String?> getInitialAudioUri() {
+    return _channel.getInitialAudioUri();
+  }
+
+  @override
+  Future<SongModel?> resolveExternalAudioUri(String uri) async {
+    final map = await _channel.resolveAudioUri(uri);
+    if (map == null || map.isEmpty) return null;
+    try {
+      return SongModel.fromMediaStoreMap(map);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  void setIncomingAudioListener(void Function(String uri) onUri) {
+    _channel.setIncomingAudioListener(onUri);
   }
 
   String _getSortBy(SongFilterType filter) {

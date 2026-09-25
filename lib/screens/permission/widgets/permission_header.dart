@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
+
 import '../../../config/theme/app_colors.dart';
 import '../../../config/theme/app_typography.dart';
 
@@ -30,19 +31,8 @@ class PermissionHeader extends StatelessWidget {
               end: Alignment.bottomRight,
             ),
             shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: theme.primaryColor.withValues(alpha: 0.35),
-                blurRadius: 24,
-                spreadRadius: 2,
-              ),
-            ],
           ),
-          child: Icon(
-            Icons.security_rounded,
-            color: Colors.white,
-            size: 46.sp,
-          ),
+          child: Icon(Icons.security_rounded, color: Colors.white, size: 46.sp),
         ),
         Gap(20.h),
         Text(

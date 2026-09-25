@@ -7,10 +7,13 @@ import '../../config/routes/app_routes.dart';
 import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
 import '../../core/enums/filter_type.dart';
+import '../../core/utils/di_injector.dart';
 import '../../core/widgets/shimmer_card.dart';
 import '../../core/widgets/song_tile.dart';
+import '../../data/models/song_model.dart';
 import '../../logic/audio/audio_library_cubit.dart';
 import '../../logic/audio/audio_library_state.dart';
+import '../../logic/audio/audio_player_handler.dart';
 import 'widgets/home_app_bar.dart';
 import 'widgets/home_search_bar.dart';
 
@@ -220,14 +223,29 @@ class _HomeScreenState extends State<HomeScreen> {
                     return RefreshIndicator(
                       onRefresh: () => cubit.loadLibrary(isRefresh: true),
                       color: theme.primaryColor,
-                      child: ListView.builder(
-                        itemCount: songs.length,
-                        itemBuilder: (context, index) {
-                          final song = songs[index];
-                          return SongTile(
-                            song: song,
-                            onTap: () => context.goToSongDetails(song),
-                            onFavoriteToggle: () => cubit.toggleFavorite(song),
+                      child: StreamBuilder<SongModel?>(
+                        stream: sl<AudioPlayerHandler>().currentSongStream,
+                        initialData: sl<AudioPlayerHandler>().currentSong,
+                        builder: (context, songSnap) {
+                          final currentId = songSnap.data?.id;
+
+                          return ListView.builder(
+                            itemCount: songs.length,
+                            itemBuilder: (context, index) {
+                              final song = songs[index];
+                              return SongTile(
+                                song: song,
+                                isPlaying: currentId == song.id,
+                                onTap: () {
+                                  sl<AudioPlayerHandler>().playSong(
+                                    song,
+                                    queue: songs,
+                                  );
+                                  context.goToSongDetails(song);
+                                },
+                                onFavoriteToggle: () => cubit.toggleFavorite(song),
+                              );
+                            },
                           );
                         },
                       ),

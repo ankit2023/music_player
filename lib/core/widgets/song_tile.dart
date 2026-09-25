@@ -6,6 +6,8 @@ import 'package:gap/gap.dart';
 import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
 import '../../data/models/song_model.dart';
+import 'select_playlist_bottom_sheet.dart';
+import 'song_artwork_widget.dart';
 import 'song_details_bottom_sheet.dart';
 
 class SongTile extends StatelessWidget {
@@ -13,6 +15,7 @@ class SongTile extends StatelessWidget {
   final bool isPlaying;
   final VoidCallback? onTap;
   final VoidCallback? onFavoriteToggle;
+  final VoidCallback? onRemove;
 
   const SongTile({
     super.key,
@@ -20,6 +23,7 @@ class SongTile extends StatelessWidget {
     this.isPlaying = false,
     this.onTap,
     this.onFavoriteToggle,
+    this.onRemove,
   });
 
   @override
@@ -36,44 +40,123 @@ class SongTile extends StatelessWidget {
         key: ValueKey(song.id),
         endActionPane: ActionPane(
           motion: const DrawerMotion(),
-          extentRatio: 0.22,
+          extentRatio: onRemove != null ? 0.22 : 0.44,
           children: [
-            CustomSlidableAction(
-              onPressed: (context) {
-                SongDetailsBottomSheet.show(context, song: song);
-              },
-              backgroundColor: Colors.transparent,
-              padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 6.h),
-              child: Container(
-                width: 52.r,
-                height: 52.r,
-                decoration: BoxDecoration(
-                  color: theme.primaryColor.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(14.r),
-                  border: Border.all(
-                    color: theme.primaryColor.withValues(alpha: 0.3),
-                    width: 1,
+            if (onRemove != null)
+              CustomSlidableAction(
+                onPressed: (_) => onRemove?.call(),
+                backgroundColor: Colors.transparent,
+                padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 6.h),
+                child: Container(
+                  width: 52.r,
+                  height: 52.r,
+                  decoration: BoxDecoration(
+                    color: AppColors.error.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(14.r),
+                    border: Border.all(
+                      color: AppColors.error.withValues(alpha: 0.3),
+                      width: 1,
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.playlist_remove_rounded,
+                        color: AppColors.error,
+                        size: 20.sp,
+                      ),
+                      Gap(2.h),
+                      Text(
+                        'Remove',
+                        style: AppTypography.labelSmall(AppColors.error)
+                            .copyWith(
+                          fontSize: 10.sp,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.info_outline_rounded,
-                      color: theme.primaryColor,
-                      size: 20.sp,
+              )
+            else ...[
+              CustomSlidableAction(
+                onPressed: (context) {
+                  SelectPlaylistBottomSheet.show(context, song: song);
+                },
+                backgroundColor: Colors.transparent,
+                padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 6.h),
+                child: Container(
+                  width: 52.r,
+                  height: 52.r,
+                  decoration: BoxDecoration(
+                    color: theme.primaryColor.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(14.r),
+                    border: Border.all(
+                      color: theme.primaryColor.withValues(alpha: 0.3),
+                      width: 1,
                     ),
-                    Gap(2.h),
-                    Text(
-                      'Details',
-                      style: AppTypography.labelSmall(
-                        theme.primaryColor,
-                      ).copyWith(fontSize: 10.sp, fontWeight: FontWeight.w600),
-                    ),
-                  ],
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.playlist_add_rounded,
+                        color: theme.primaryColor,
+                        size: 20.sp,
+                      ),
+                      Gap(2.h),
+                      Text(
+                        'Playlist',
+                        style: AppTypography.labelSmall(
+                          theme.primaryColor,
+                        ).copyWith(
+                          fontSize: 10.sp,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
+              CustomSlidableAction(
+                onPressed: (context) {
+                  SongDetailsBottomSheet.show(context, song: song);
+                },
+                backgroundColor: Colors.transparent,
+                padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 6.h),
+                child: Container(
+                  width: 52.r,
+                  height: 52.r,
+                  decoration: BoxDecoration(
+                    color: theme.dividerColor.withValues(alpha: 0.3),
+                    borderRadius: BorderRadius.circular(14.r),
+                    border: Border.all(
+                      color: theme.dividerColor,
+                      width: 1,
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.info_outline_rounded,
+                        color: textSecondary,
+                        size: 20.sp,
+                      ),
+                      Gap(2.h),
+                      Text(
+                        'Details',
+                        style: AppTypography.labelSmall(textSecondary).copyWith(
+                          fontSize: 10.sp,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
         child: Material(
@@ -95,35 +178,31 @@ class SongTile extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  Container(
-                    width: 48.r,
-                    height: 48.r,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: song.gradientColors,
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
+                  Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      SongArtworkWidget(
+                        song: song,
+                        size: 48.r,
+                        borderRadius: BorderRadius.circular(12.r),
                       ),
-                      borderRadius: BorderRadius.circular(12.r),
-                      boxShadow: [
-                        BoxShadow(
-                          color: song.gradientColors.first.withValues(
-                            alpha: 0.25,
+                      if (isPlaying)
+                        Container(
+                          width: 48.r,
+                          height: 48.r,
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.45),
+                            borderRadius: BorderRadius.circular(12.r),
                           ),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
+                          child: Center(
+                            child: Icon(
+                              Icons.equalizer_rounded,
+                              color: Colors.white,
+                              size: 24.sp,
+                            ),
+                          ),
                         ),
-                      ],
-                    ),
-                    child: Center(
-                      child: Icon(
-                        isPlaying
-                            ? Icons.equalizer_rounded
-                            : Icons.music_note_rounded,
-                        color: Colors.white,
-                        size: 24.sp,
-                      ),
-                    ),
+                    ],
                   ),
                   Gap(14.w),
                   Expanded(

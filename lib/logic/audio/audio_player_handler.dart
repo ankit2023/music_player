@@ -1,0 +1,488 @@
+import 'dart:async';
+import 'dart:math';
+import 'package:audio_service/audio_service.dart';
+import 'package:flutter/foundation.dart';
+import 'package:just_audio/just_audio.dart';
+import '../../data/models/playlist_model.dart';
+import '../../data/models/song_model.dart';
+
+enum PlayerRepeatMode {
+  off,
+  all,
+  one,
+}
+
+class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
+  final AudioPlayer _player = AudioPlayer();
+
+  List<SongModel> _originalQueue = [];
+  List<SongModel> _activeQueue = [];
+  int _currentIndex = -1;
+  SongModel? _currentSong;
+
+  PlayerRepeatMode _repeatMode = PlayerRepeatMode.all;
+  bool _isShuffle = false;
+
+  final _currentSongSubject = StreamController<SongModel?>.broadcast();
+  Stream<SongModel?> get currentSongStream => _currentSongSubject.stream;
+
+  final _repeatModeSubject = StreamController<PlayerRepeatMode>.broadcast();
+  Stream<PlayerRepeatMode> get repeatModeStream => _repeatModeSubject.stream;
+
+  final _shuffleModeSubject = StreamController<bool>.broadcast();
+  Stream<bool> get shuffleModeStream => _shuffleModeSubject.stream;
+
+  final _queueListSubject = StreamController<List<SongModel>>.broadcast();
+  Stream<List<SongModel>> get queueListStream => _queueListSubject.stream;
+
+  AudioPlayerHandler() {
+    _initStreams();
+  }
+
+  SongModel? get currentSong => _currentSong;
+  List<SongModel> get currentQueue => List.unmodifiable(_activeQueue);
+  PlayerRepeatMode get currentRepeatMode => _repeatMode;
+  bool get isShuffleEnabled => _isShuffle;
+  AudioPlayer get player => _player;
+
+  void _initStreams() {
+    // 1. Listen to player state (playing, buffering, completed)
+    _player.playerStateStream.listen((playerState) {
+      _broadcastState();
+
+      if (playerState.processingState == ProcessingState.completed) {
+        _handleSongCompletion();
+      }
+    });
+
+    // 2. Listen to position changes
+    _player.positionStream.listen((_) {
+      _broadcastState();
+    });
+
+    // 3. Listen to duration changes
+    _player.durationStream.listen((duration) {
+      if (_currentSong != null && duration != null) {
+        final currentItem = mediaItem.value;
+        if (currentItem != null) {
+          mediaItem.add(currentItem.copyWith(duration: duration));
+        }
+      }
+    });
+  }
+
+  void _broadcastState() {
+    final playing = _player.playing;
+    final processingState = _player.processingState;
+
+    AudioProcessingState audioProcessingState;
+    switch (processingState) {
+      case ProcessingState.idle:
+        audioProcessingState = AudioProcessingState.idle;
+        break;
+      case ProcessingState.loading:
+        audioProcessingState = AudioProcessingState.loading;
+        break;
+      case ProcessingState.buffering:
+        audioProcessingState = AudioProcessingState.buffering;
+        break;
+      case ProcessingState.ready:
+        audioProcessingState = AudioProcessingState.ready;
+        break;
+      case ProcessingState.completed:
+        audioProcessingState = AudioProcessingState.completed;
+        break;
+    }
+
+    // Dynamic notification controls based on state
+    final controls = _buildMediaControls(playing);
+
+    playbackState.add(
+      PlaybackState(
+        controls: controls,
+        systemActions: const {
+          MediaAction.seek,
+          MediaAction.seekForward,
+          MediaAction.seekBackward,
+          MediaAction.setRepeatMode,
+          MediaAction.setShuffleMode,
+        },
+        androidCompactActionIndices: const [1, 2, 3], // Prev, Play/Pause, Next in compact view
+        processingState: audioProcessingState,
+        playing: playing,
+        updatePosition: _player.position,
+        bufferedPosition: _player.bufferedPosition,
+        speed: _player.speed,
+        queueIndex: _currentIndex,
+        repeatMode: _mapToAudioServiceRepeatMode(_repeatMode),
+        shuffleMode: _isShuffle
+            ? AudioServiceShuffleMode.all
+            : AudioServiceShuffleMode.none,
+      ),
+    );
+  }
+
+  List<MediaControl> _buildMediaControls(bool isPlaying) {
+    // 1. Repeat Custom Control for Android Notification & Lock Screen
+    final String repeatIcon;
+    final String repeatLabel;
+    switch (_repeatMode) {
+      case PlayerRepeatMode.off:
+        repeatIcon = 'drawable/ic_action_repeat_off';
+        repeatLabel = 'Repeat Off';
+        break;
+      case PlayerRepeatMode.all:
+        repeatIcon = 'drawable/ic_action_repeat_all';
+        repeatLabel = 'Repeat All';
+        break;
+      case PlayerRepeatMode.one:
+        repeatIcon = 'drawable/ic_action_repeat_one';
+        repeatLabel = 'Single Repeat';
+        break;
+    }
+
+    final repeatControl = MediaControl.custom(
+      androidIcon: repeatIcon,
+      label: repeatLabel,
+      name: 'toggleRepeat',
+    );
+
+    // 2. Previous Control
+    const previousControl = MediaControl(
+      androidIcon: 'drawable/ic_action_previous',
+      label: 'Previous',
+      action: MediaAction.skipToPrevious,
+    );
+
+    // 3. Play / Pause Control
+    final playPauseControl = isPlaying
+        ? const MediaControl(
+            androidIcon: 'drawable/ic_action_pause',
+            label: 'Pause',
+            action: MediaAction.pause,
+          )
+        : const MediaControl(
+            androidIcon: 'drawable/ic_action_play',
+            label: 'Play',
+            action: MediaAction.play,
+          );
+
+    // 4. Next Control
+    const nextControl = MediaControl(
+      androidIcon: 'drawable/ic_action_next',
+      label: 'Next',
+      action: MediaAction.skipToNext,
+    );
+
+    // 5. Shuffle Custom Control for Android Notification & Lock Screen
+    final shuffleControl = MediaControl.custom(
+      androidIcon: _isShuffle
+          ? 'drawable/ic_action_shuffle_on'
+          : 'drawable/ic_action_shuffle_off',
+      label: _isShuffle ? 'Shuffle On' : 'Shuffle Off',
+      name: 'toggleShuffle',
+    );
+
+    return [
+      repeatControl,
+      previousControl,
+      playPauseControl,
+      nextControl,
+      shuffleControl,
+    ];
+  }
+
+  AudioServiceRepeatMode _mapToAudioServiceRepeatMode(PlayerRepeatMode mode) {
+    switch (mode) {
+      case PlayerRepeatMode.off:
+        return AudioServiceRepeatMode.none;
+      case PlayerRepeatMode.all:
+        return AudioServiceRepeatMode.all;
+      case PlayerRepeatMode.one:
+        return AudioServiceRepeatMode.one;
+    }
+  }
+
+  // ==========================================
+  // PLAYBACK CONTROL
+  // ==========================================
+
+  /// Play a specific song, optionally setting or updating the active queue
+  Future<void> playSong(SongModel song, {List<SongModel>? queue}) async {
+    if (queue != null && queue.isNotEmpty) {
+      _originalQueue = List.from(queue);
+      _rebuildActiveQueue(keepCurrentSong: song);
+    } else if (_activeQueue.isEmpty) {
+      _originalQueue = [song];
+      _activeQueue = [song];
+      _currentIndex = 0;
+    }
+
+    final index = _activeQueue.indexWhere(
+      (s) => s.id == song.id || (s.path.isNotEmpty && s.path == song.path),
+    );
+    _currentIndex = index >= 0 ? index : 0;
+    _currentSong = _activeQueue.isNotEmpty ? _activeQueue[_currentIndex] : song;
+
+    _notifySongAndQueue();
+    await _loadAndPlayCurrentSong();
+  }
+
+  /// Play an entire playlist, strictly restricting the active queue to its songs
+  Future<void> playPlaylist(
+    PlaylistModel playlist, {
+    int initialIndex = 0,
+    bool shuffle = false,
+  }) async {
+    if (playlist.songs.isEmpty) return;
+
+    _originalQueue = List.from(playlist.songs);
+    _isShuffle = shuffle;
+    _shuffleModeSubject.add(_isShuffle);
+
+    if (shuffle) {
+      _rebuildActiveQueue();
+      _currentIndex = 0;
+    } else {
+      _activeQueue = List.from(_originalQueue);
+      _currentIndex = initialIndex.clamp(0, _activeQueue.length - 1);
+    }
+
+    _currentSong = _activeQueue[_currentIndex];
+    _notifySongAndQueue();
+    await _loadAndPlayCurrentSong();
+  }
+
+  Future<void> _loadAndPlayCurrentSong() async {
+    final song = _currentSong;
+    if (song == null) return;
+
+    // Update MediaItem for system notification & lock screen
+    final item = MediaItem(
+      id: song.id,
+      album: song.album,
+      title: song.title,
+      artist: song.artist,
+      duration: Duration(seconds: song.durationInSeconds),
+      artUri: (song.albumArtUri != null && song.albumArtUri!.isNotEmpty)
+          ? Uri.tryParse(song.albumArtUri!)
+          : null,
+    );
+    mediaItem.add(item);
+
+    try {
+      if (song.contentUri != null && song.contentUri!.isNotEmpty) {
+        await _player.setAudioSource(AudioSource.uri(Uri.parse(song.contentUri!)));
+      } else if (song.path.isNotEmpty) {
+        await _player.setFilePath(song.path);
+      }
+      await _player.play();
+    } catch (e) {
+      debugPrint('Audio playback error: $e');
+      if (song.path.isNotEmpty) {
+        try {
+          await _player.setFilePath(song.path);
+          await _player.play();
+        } catch (_) {}
+      }
+    }
+  }
+
+  void _handleSongCompletion() {
+    if (_activeQueue.isEmpty) return;
+
+    switch (_repeatMode) {
+      case PlayerRepeatMode.one:
+        // Single Repeat: replay same track from the beginning
+        _player.seek(Duration.zero);
+        _player.play();
+        break;
+
+      case PlayerRepeatMode.all:
+        // Repeat All: advance, or loop back to track 0 if at the end
+        if (_currentIndex < _activeQueue.length - 1) {
+          _currentIndex++;
+        } else {
+          if (_isShuffle) {
+            _rebuildActiveQueue();
+          }
+          _currentIndex = 0;
+        }
+        _currentSong = _activeQueue[_currentIndex];
+        _notifySongAndQueue();
+        _loadAndPlayCurrentSong();
+        break;
+
+      case PlayerRepeatMode.off:
+        // Repeat Off: play next if available, else stop at end of queue
+        if (_currentIndex < _activeQueue.length - 1) {
+          _currentIndex++;
+          _currentSong = _activeQueue[_currentIndex];
+          _notifySongAndQueue();
+          _loadAndPlayCurrentSong();
+        } else {
+          _player.stop();
+        }
+        break;
+    }
+  }
+
+  void _rebuildActiveQueue({SongModel? keepCurrentSong}) {
+    if (_originalQueue.isEmpty) {
+      _activeQueue = [];
+      _currentIndex = -1;
+      return;
+    }
+
+    if (_isShuffle) {
+      final list = List<SongModel>.from(_originalQueue);
+      final targetSong = keepCurrentSong ?? _currentSong;
+      if (targetSong != null) {
+        list.removeWhere((s) => s.id == targetSong.id);
+        list.shuffle(Random());
+        _activeQueue = [targetSong, ...list];
+        _currentIndex = 0;
+      } else {
+        list.shuffle(Random());
+        _activeQueue = list;
+        _currentIndex = 0;
+      }
+    } else {
+      _activeQueue = List.from(_originalQueue);
+      final targetSong = keepCurrentSong ?? _currentSong;
+      if (targetSong != null) {
+        final idx = _activeQueue.indexWhere((s) => s.id == targetSong.id);
+        _currentIndex = idx >= 0 ? idx : 0;
+      }
+    }
+  }
+
+  void _notifySongAndQueue() {
+    _currentSongSubject.add(_currentSong);
+    _queueListSubject.add(List.unmodifiable(_activeQueue));
+  }
+
+  // ==========================================
+  // AudioHandler Overrides
+  // ==========================================
+
+  @override
+  Future<void> play() => _player.play();
+
+  @override
+  Future<void> pause() => _player.pause();
+
+  @override
+  Future<void> stop() async {
+    await _player.stop();
+    await super.stop();
+  }
+
+  @override
+  Future<void> seek(Duration position) => _player.seek(position);
+
+  @override
+  Future<void> skipToNext() async {
+    if (_activeQueue.isEmpty) return;
+
+    if (_currentIndex < _activeQueue.length - 1) {
+      _currentIndex++;
+    } else {
+      if (_repeatMode == PlayerRepeatMode.all) {
+        if (_isShuffle) _rebuildActiveQueue();
+        _currentIndex = 0;
+      } else {
+        return; // At end and repeat not set to all
+      }
+    }
+
+    _currentSong = _activeQueue[_currentIndex];
+    _notifySongAndQueue();
+    await _loadAndPlayCurrentSong();
+  }
+
+  @override
+  Future<void> skipToPrevious() async {
+    if (_activeQueue.isEmpty) return;
+
+    if (_player.position.inSeconds > 3) {
+      await _player.seek(Duration.zero);
+      return;
+    }
+
+    if (_currentIndex > 0) {
+      _currentIndex--;
+    } else {
+      _currentIndex = _activeQueue.length - 1;
+    }
+
+    _currentSong = _activeQueue[_currentIndex];
+    _notifySongAndQueue();
+    await _loadAndPlayCurrentSong();
+  }
+
+  @override
+  Future<void> setRepeatMode(AudioServiceRepeatMode repeatMode) async {
+    toggleRepeat();
+  }
+
+  @override
+  Future<void> setShuffleMode(AudioServiceShuffleMode shuffleMode) async {
+    toggleShuffle();
+  }
+
+  @override
+  Future<dynamic> customAction(String name, [Map<String, dynamic>? extras]) async {
+    if (name == 'toggleRepeat') {
+      toggleRepeat();
+      return true;
+    } else if (name == 'toggleShuffle') {
+      toggleShuffle();
+      return true;
+    }
+    return super.customAction(name, extras);
+  }
+
+  /// Direct helper to toggle repeat mode: off -> all -> one -> off
+  void toggleRepeat() {
+    switch (_repeatMode) {
+      case PlayerRepeatMode.off:
+        _repeatMode = PlayerRepeatMode.all;
+        break;
+      case PlayerRepeatMode.all:
+        _repeatMode = PlayerRepeatMode.one;
+        break;
+      case PlayerRepeatMode.one:
+        _repeatMode = PlayerRepeatMode.off;
+        break;
+    }
+    _repeatModeSubject.add(_repeatMode);
+    _broadcastState();
+  }
+
+  /// Direct helper to toggle shuffle
+  void toggleShuffle() {
+    _isShuffle = !_isShuffle;
+    _shuffleModeSubject.add(_isShuffle);
+    _rebuildActiveQueue(keepCurrentSong: _currentSong);
+    _queueListSubject.add(List.unmodifiable(_activeQueue));
+    _broadcastState();
+  }
+
+  /// Direct helper to toggle play / pause
+  Future<void> togglePlayPause() async {
+    if (_player.playing) {
+      await pause();
+    } else {
+      await play();
+    }
+  }
+
+  Future<void> dispose() async {
+    await _player.dispose();
+    await _currentSongSubject.close();
+    await _repeatModeSubject.close();
+    await _shuffleModeSubject.close();
+    await _queueListSubject.close();
+  }
+}

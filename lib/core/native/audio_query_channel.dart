@@ -127,6 +127,7 @@ class AudioQueryChannel {
   Future<Uint8List?> getAudioThumbnail({
     required int songId,
     required int albumId,
+    String path = '',
     int width = 300,
     int height = 300,
   }) async {
@@ -136,6 +137,7 @@ class AudioQueryChannel {
         {
           'songId': songId,
           'albumId': albumId,
+          'path': path,
           'width': width,
           'height': height,
         },
@@ -144,6 +146,40 @@ class AudioQueryChannel {
     } catch (_) {
       return null;
     }
+  }
+  /// Get initial audio URI if app was launched via an external intent (e.g. from File Explorer)
+  Future<String?> getInitialAudioUri() async {
+    try {
+      final uri = await _channel.invokeMethod<String>('getInitialAudioUri');
+      return uri;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Resolve audio file metadata from an external URI (content:// or file://)
+  Future<Map<String, dynamic>?> resolveAudioUri(String uri) async {
+    try {
+      final result = await _channel.invokeMapMethod<String, dynamic>(
+        'resolveAudioUri',
+        {'uri': uri},
+      );
+      return result;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Set listener for incoming audio file intents while app is active or in background
+  void setIncomingAudioListener(void Function(String uri) onUri) {
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'onAudioFileOpened') {
+        final uri = call.arguments as String?;
+        if (uri != null && uri.isNotEmpty) {
+          onUri(uri);
+        }
+      }
+    });
   }
 
   AudioPermissionStatus _parsePermissionStatus(String? status) {

@@ -1,6 +1,8 @@
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+
 import '../../../core/utils/di_injector.dart';
 import '../../../data/models/song_model.dart';
 import '../../../data/repositories/audio_repository.dart';
@@ -19,7 +21,11 @@ class SongAlbumArtView extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: FutureBuilder<Uint8List?>(
-        future: sl<AudioRepository>().getSongThumbnail(song, width: 600, height: 600),
+        future: sl<AudioRepository>().getSongThumbnail(
+          song,
+          width: 600,
+          height: 600,
+        ),
         builder: (context, snapshot) {
           final thumbnailBytes = snapshot.data;
 
@@ -40,10 +46,7 @@ class SongAlbumArtView extends StatelessWidget {
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(32.r),
-                child: Image.memory(
-                  thumbnailBytes,
-                  fit: BoxFit.cover,
-                ),
+                child: Image.memory(thumbnailBytes, fit: BoxFit.cover),
               ),
             );
           }
@@ -59,14 +62,6 @@ class SongAlbumArtView extends StatelessWidget {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: song.gradientColors.first.withValues(alpha: 0.45),
-                  blurRadius: 36,
-                  spreadRadius: 4,
-                  offset: const Offset(0, 14),
-                ),
-              ],
             ),
             child: Stack(
               alignment: Alignment.center,
