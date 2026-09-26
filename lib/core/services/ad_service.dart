@@ -1,11 +1,30 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
-import '../constants/ad_constants.dart';
-
 class AdService with WidgetsBindingObserver {
+  static bool isDebug = kDebugMode;
+
+  static const String appId = 'ca-app-pub-6431086869827222~3893701219';
+
+  static const String prodInterstitialAdUnitId =
+      'ca-app-pub-6431086869827222/2335120880';
+  static const String prodBannerAdUnitId =
+      'ca-app-pub-6431086869827222/9317349676';
+
+  static const String testInterstitialAdUnitId =
+      'ca-app-pub-3940256099942544/1033173712';
+  static const String testBannerAdUnitId =
+      'ca-app-pub-3940256099942544/6300978111';
+
+  static String get interstitialAdUnitId =>
+      isDebug ? testInterstitialAdUnitId : prodInterstitialAdUnitId;
+
+  static String get bannerAdUnitId =>
+      isDebug ? testBannerAdUnitId : prodBannerAdUnitId;
+
   bool _isInitialized = false;
   InterstitialAd? _interstitialAd;
   bool _isLoadingInterstitial = false;
@@ -17,8 +36,6 @@ class AdService with WidgetsBindingObserver {
 
   bool get isInitialized => _isInitialized;
   bool get isShowingInterstitial => _isShowingInterstitial;
-  bool get isDebug => AdConstants.isDebug;
-  set isDebug(bool value) => AdConstants.isDebug = value;
 
   Future<void> init() async {
     if (_isInitialized) return;
@@ -30,18 +47,34 @@ class AdService with WidgetsBindingObserver {
         '[AdService] Google Mobile Ads initialized successfully (isDebug: $isDebug)',
       );
 
-      // Preload first interstitial ad immediately on app launch
       preloadInterstitial();
     } catch (e) {
       debugPrint('[AdService] Error initializing MobileAds: $e');
     }
   }
 
-  /// Preloads an interstitial ad in the background so it's ready to be shown.
+  BannerAd createBannerAd({
+    required AdSize size,
+    required void Function(BannerAd ad) onAdLoaded,
+    required void Function(BannerAd ad, LoadAdError error) onAdFailedToLoad,
+  }) {
+    final adUnitId = bannerAdUnitId;
+    return BannerAd(
+      adUnitId: adUnitId,
+      size: size,
+      request: const AdRequest(),
+      listener: BannerAdListener(
+        onAdLoaded: (ad) => onAdLoaded(ad as BannerAd),
+        onAdFailedToLoad: (ad, error) =>
+            onAdFailedToLoad(ad as BannerAd, error),
+      ),
+    );
+  }
+
   void preloadInterstitial() {
     if (_isLoadingInterstitial || _interstitialAd != null) return;
 
-    final adUnitId = AdConstants.interstitialAdUnitId;
+    final adUnitId = interstitialAdUnitId;
     _isLoadingInterstitial = true;
 
     debugPrint(
@@ -78,14 +111,12 @@ class AdService with WidgetsBindingObserver {
     );
   }
 
-  /// Shows an interstitial ad when the app is launched or reopened.
   void showAppOpenAd() {
     if (_isShowingInterstitial) {
       debugPrint('[AdService] Full-screen ad already displaying. Skipping.');
       return;
     }
 
-    // Cooldown check: prevent back-to-back ad shows within 15 seconds
     final lastDismissed = _lastAdDismissedTime;
     if (lastDismissed != null &&
         DateTime.now().difference(lastDismissed).inSeconds < 15) {
@@ -95,14 +126,12 @@ class AdService with WidgetsBindingObserver {
       return;
     }
 
-    // If an ad is already preloaded and ready, show it immediately
     if (_interstitialAd != null) {
       debugPrint('[AdService] Interstitial ad ready. Showing app open ad.');
       _showLoadedInterstitial();
       return;
     }
 
-    // If ad is currently loading (common on cold start), queue it to show as soon as loaded
     if (_isLoadingInterstitial) {
       debugPrint(
         '[AdService] Interstitial ad currently loading. Will show immediately upon load.',
@@ -120,7 +149,6 @@ class AdService with WidgetsBindingObserver {
       return;
     }
 
-    // If no ad is loaded or loading, trigger load & show
     debugPrint('[AdService] No ad ready. Loading and showing app open ad...');
     _showWhenLoaded = true;
     _showWhenLoadedTimeout?.cancel();
@@ -147,7 +175,7 @@ class AdService with WidgetsBindingObserver {
         _lastAdDismissedTime = DateTime.now();
         ad.dispose();
         _interstitialAd = null;
-        // Preload next interstitial ad so it's ready for next resume/open
+
         preloadInterstitial();
       },
       onAdFailedToShowFullScreenContent: (ad, AdError error) {
@@ -167,7 +195,6 @@ class AdService with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
-      // Only track background pause if this pause wasn't triggered by our own full screen ad
       if (!_isShowingInterstitial) {
         _appPausedTime = DateTime.now();
       }
@@ -177,7 +204,6 @@ class AdService with WidgetsBindingObserver {
       final pausedTime = _appPausedTime;
       _appPausedTime = null;
 
-      // If user minimized the app for at least 2 seconds, trigger app open full screen ad
       if (pausedTime != null &&
           DateTime.now().difference(pausedTime).inSeconds >= 2) {
         debugPrint(

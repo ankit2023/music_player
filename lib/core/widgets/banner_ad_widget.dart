@@ -3,72 +3,110 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
-import '../constants/ad_constants.dart';
+import '../services/ad_service.dart';
+import '../utils/di_injector.dart';
 
 class BannerAdWidget extends StatefulWidget {
-  final AdSize adSize;
+  final AdSize? adSize;
   final EdgeInsetsGeometry? margin;
 
-  const BannerAdWidget({super.key, this.adSize = AdSize.banner, this.margin});
+  const BannerAdWidget({super.key, this.adSize, this.margin});
 
   @override
   State<BannerAdWidget> createState() => _BannerAdWidgetState();
 }
 
 class _BannerAdWidgetState extends State<BannerAdWidget> {
+  late final AdService _adService;
   BannerAd? _bannerAd;
   bool _isLoaded = false;
   Timer? _retryTimer;
+  Orientation? _lastOrientation;
+  bool _isLoading = false;
 
   @override
   void initState() {
     super.initState();
-    _loadBannerAd();
+    _adService = sl<AdService>();
   }
 
-  void _loadBannerAd() {
-    final adUnitId = AdConstants.bannerAdUnitId;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final orientation = MediaQuery.of(context).orientation;
+    if (_lastOrientation != orientation) {
+      _lastOrientation = orientation;
+      _loadBannerAd();
+    }
+  }
 
-    _bannerAd?.dispose();
-    _bannerAd = BannerAd(
-      adUnitId: adUnitId,
-      size: widget.adSize,
-      request: const AdRequest(),
-      listener: BannerAdListener(
-        onAdLoaded: (ad) {
-          debugPrint(
-            '[BannerAdWidget] BannerAd loaded successfully ($adUnitId)',
-          );
-          if (mounted) {
-            setState(() {
-              _isLoaded = true;
-            });
-          }
-        },
-        onAdFailedToLoad: (ad, error) {
-          debugPrint(
-            '[BannerAdWidget] Failed to load banner ad ($adUnitId): ${error.message} (code: ${error.code})',
-          );
-          ad.dispose();
-          if (mounted) {
-            setState(() {
-              _bannerAd = null;
-              _isLoaded = false;
-            });
+  Future<void> _loadBannerAd() async {
+    if (!mounted || _isLoading) return;
+    _isLoading = true;
 
-            // Prevent infinite rapid retry loop: wait 30 seconds before retrying
-            _retryTimer?.cancel();
-            _retryTimer = Timer(const Duration(seconds: 30), () {
-              if (mounted) {
-                _loadBannerAd();
-              }
-            });
-          }
-        },
-      ),
+    AdSize size = widget.adSize ?? AdSize.banner;
+    if (widget.adSize == null && mounted) {
+      final width = MediaQuery.of(context).size.width.truncate();
+      final adaptiveSize =
+          await AdSize.getLargeAnchoredAdaptiveBannerAdSize(width);
+      if (adaptiveSize != null) {
+        size = adaptiveSize;
+      }
+    }
+
+    if (!mounted) {
+      _isLoading = false;
+      return;
+    }
+
+    await _bannerAd?.dispose();
+    _bannerAd = null;
+
+    final adUnitId = AdService.bannerAdUnitId;
+    final ad = _adService.createBannerAd(
+      size: size,
+      onAdLoaded: (banner) {
+        debugPrint(
+          '[BannerAdWidget] BannerAd loaded successfully ($adUnitId, size: ${banner.size.width}x${banner.size.height})',
+        );
+        if (mounted) {
+          setState(() {
+            _bannerAd = banner;
+            _isLoaded = true;
+            _isLoading = false;
+          });
+        }
+      },
+      onAdFailedToLoad: (banner, error) {
+        debugPrint(
+          '[BannerAdWidget] Failed to load banner ad ($adUnitId): ${error.message} (code: ${error.code})',
+        );
+        if (error.code == 3) {
+          debugPrint(
+            '[BannerAdWidget] Hint: Code 3 = NO_FILL. Often caused by: (1) Ad unit created within last 24-48h, (2) App not linked to Google Play Store in AdMob Console, (3) High eCPM floor, or (4) Testing without test device configuration.',
+          );
+        }
+        banner.dispose();
+        if (mounted) {
+          setState(() {
+            _bannerAd = null;
+            _isLoaded = false;
+            _isLoading = false;
+          });
+
+          // Prevent infinite rapid retry loop: wait 30 seconds before retrying
+          _retryTimer?.cancel();
+          _retryTimer = Timer(const Duration(seconds: 30), () {
+            if (mounted) {
+              _loadBannerAd();
+            }
+          });
+        }
+      },
     );
 
-    _bannerAd?.load();
+    _bannerAd = ad;
+    await ad.load();
   }
 
   @override
