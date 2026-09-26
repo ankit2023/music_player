@@ -15,11 +15,6 @@ abstract final class AdConstants {
   static const String testBannerAdUnitId =
       'ca-app-pub-3940256099942544/6300978111';
 
-  // Physical developer device IDs registered for safe AdMob testing
-  static const List<String> testDeviceIds = [
-    'B96F83482691C2B437FF8BD039A19FAB',
-  ];
-
   static String get interstitialAdUnitId =>
       isDebug ? testInterstitialAdUnitId : prodInterstitialAdUnitId;
 

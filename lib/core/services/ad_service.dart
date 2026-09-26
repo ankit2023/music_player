@@ -24,11 +24,6 @@ class AdService with WidgetsBindingObserver {
     if (_isInitialized) return;
     try {
       await MobileAds.instance.initialize();
-      await MobileAds.instance.updateRequestConfiguration(
-        RequestConfiguration(
-          testDeviceIds: AdConstants.testDeviceIds,
-        ),
-      );
       _isInitialized = true;
       WidgetsBinding.instance.addObserver(this);
       debugPrint(
