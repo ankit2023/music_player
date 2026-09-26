@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
 
+import '../../config/routes/app_router.dart';
 import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
 import '../../data/models/song_model.dart';
@@ -129,8 +130,12 @@ class SongDetailsBottomSheet extends StatelessWidget {
               width: double.infinity,
               child: OutlinedButton.icon(
                 onPressed: () {
+                  final navContext =
+                      AppRouter.router.routerDelegate.navigatorKey.currentContext;
                   Navigator.of(context).pop();
-                  SelectPlaylistBottomSheet.show(context, song: song);
+                  if (navContext != null) {
+                    SelectPlaylistBottomSheet.show(navContext, song: song);
+                  }
                 },
                 style: OutlinedButton.styleFrom(
                   padding: EdgeInsets.symmetric(vertical: 12.h),

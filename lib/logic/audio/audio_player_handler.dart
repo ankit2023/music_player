@@ -22,6 +22,7 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
 
   PlayerRepeatMode _repeatMode = PlayerRepeatMode.all;
   bool _isShuffle = false;
+  bool _isHandlingCompletion = false;
 
   final _currentSongSubject = StreamController<SongModel?>.broadcast();
   Stream<SongModel?> get currentSongStream => _currentSongSubject.stream;
@@ -51,16 +52,16 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
       _broadcastState();
 
       if (playerState.processingState == ProcessingState.completed) {
-        _handleSongCompletion();
+        if (!_isHandlingCompletion) {
+          _isHandlingCompletion = true;
+          _handleSongCompletion().whenComplete(() {
+            _isHandlingCompletion = false;
+          });
+        }
       }
     });
 
-    // 2. Listen to position changes
-    _player.positionStream.listen((_) {
-      _broadcastState();
-    });
-
-    // 3. Listen to duration changes
+    // 2. Listen to duration changes
     _player.durationStream.listen((duration) {
       if (_currentSong != null && duration != null) {
         final currentItem = mediaItem.value;
@@ -148,31 +149,13 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
     );
 
     // 2. Previous Control
-    const previousControl = MediaControl(
-      androidIcon: 'drawable/ic_action_previous',
-      label: 'Previous',
-      action: MediaAction.skipToPrevious,
-    );
+    const previousControl = MediaControl.skipToPrevious;
 
     // 3. Play / Pause Control
-    final playPauseControl = isPlaying
-        ? const MediaControl(
-            androidIcon: 'drawable/ic_action_pause',
-            label: 'Pause',
-            action: MediaAction.pause,
-          )
-        : const MediaControl(
-            androidIcon: 'drawable/ic_action_play',
-            label: 'Play',
-            action: MediaAction.play,
-          );
+    final playPauseControl = isPlaying ? MediaControl.pause : MediaControl.play;
 
     // 4. Next Control
-    const nextControl = MediaControl(
-      androidIcon: 'drawable/ic_action_next',
-      label: 'Next',
-      action: MediaAction.skipToNext,
-    );
+    const nextControl = MediaControl.skipToNext;
 
     // 5. Shuffle Custom Control for Android Notification & Lock Screen
     final shuffleControl = MediaControl.custom(
@@ -221,8 +204,14 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
     final index = _activeQueue.indexWhere(
       (s) => s.id == song.id || (s.path.isNotEmpty && s.path == song.path),
     );
-    _currentIndex = index >= 0 ? index : 0;
-    _currentSong = _activeQueue.isNotEmpty ? _activeQueue[_currentIndex] : song;
+    if (index >= 0) {
+      _currentIndex = index;
+    } else {
+      _originalQueue = [song];
+      _activeQueue = [song];
+      _currentIndex = 0;
+    }
+    _currentSong = _activeQueue[_currentIndex];
 
     _notifySongAndQueue();
     await _loadAndPlayCurrentSong();
@@ -258,15 +247,20 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
     if (song == null) return;
 
     // Update MediaItem for system notification & lock screen
+    // Filter out invalid/inaccessible legacy albumart content URIs
+    final validArtUri = (song.albumArtUri != null &&
+            song.albumArtUri!.isNotEmpty &&
+            !song.albumArtUri!.startsWith('content://media/external/audio/albumart'))
+        ? Uri.tryParse(song.albumArtUri!)
+        : null;
+
     final item = MediaItem(
       id: song.id,
       album: song.album,
       title: song.title,
       artist: song.artist,
       duration: Duration(seconds: song.durationInSeconds),
-      artUri: (song.albumArtUri != null && song.albumArtUri!.isNotEmpty)
-          ? Uri.tryParse(song.albumArtUri!)
-          : null,
+      artUri: validArtUri,
     );
     mediaItem.add(item);
 
@@ -276,30 +270,43 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
       } else if (song.path.isNotEmpty) {
         await _player.setFilePath(song.path);
       }
+      await _player.setLoopMode(
+        _repeatMode == PlayerRepeatMode.one ? LoopMode.one : LoopMode.off,
+      );
       await _player.play();
     } catch (e) {
       debugPrint('Audio playback error: $e');
       if (song.path.isNotEmpty) {
         try {
           await _player.setFilePath(song.path);
+          await _player.setLoopMode(
+            _repeatMode == PlayerRepeatMode.one ? LoopMode.one : LoopMode.off,
+          );
           await _player.play();
         } catch (_) {}
       }
     }
   }
 
-  void _handleSongCompletion() {
+  Future<void> _handleSongCompletion() async {
     if (_activeQueue.isEmpty) return;
 
     switch (_repeatMode) {
+      case PlayerRepeatMode.off:
+        // No Repeat: play the current song one time and then stop
+        await _player.pause();
+        await _player.seek(Duration.zero);
+        _broadcastState();
+        break;
+
       case PlayerRepeatMode.one:
-        // Single Repeat: replay same track from the beginning
-        _player.seek(Duration.zero);
-        _player.play();
+        // Single Repeat: replay current song in a loop
+        await _player.seek(Duration.zero);
+        await _player.play();
         break;
 
       case PlayerRepeatMode.all:
-        // Repeat All: advance, or loop back to track 0 if at the end
+        // Repeat: move to next song; strictly cycle only within current playlist / queue
         if (_currentIndex < _activeQueue.length - 1) {
           _currentIndex++;
         } else {
@@ -310,19 +317,7 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
         }
         _currentSong = _activeQueue[_currentIndex];
         _notifySongAndQueue();
-        _loadAndPlayCurrentSong();
-        break;
-
-      case PlayerRepeatMode.off:
-        // Repeat Off: play next if available, else stop at end of queue
-        if (_currentIndex < _activeQueue.length - 1) {
-          _currentIndex++;
-          _currentSong = _activeQueue[_currentIndex];
-          _notifySongAndQueue();
-          _loadAndPlayCurrentSong();
-        } else {
-          _player.stop();
-        }
+        await _loadAndPlayCurrentSong();
         break;
     }
   }
@@ -379,7 +374,10 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
   }
 
   @override
-  Future<void> seek(Duration position) => _player.seek(position);
+  Future<void> seek(Duration position) async {
+    await _player.seek(position);
+    _broadcastState();
+  }
 
   @override
   Future<void> skipToNext() async {
@@ -444,7 +442,7 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
   }
 
   /// Direct helper to toggle repeat mode: off -> all -> one -> off
-  void toggleRepeat() {
+  Future<void> toggleRepeat() async {
     switch (_repeatMode) {
       case PlayerRepeatMode.off:
         _repeatMode = PlayerRepeatMode.all;
@@ -456,6 +454,11 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
         _repeatMode = PlayerRepeatMode.off;
         break;
     }
+    try {
+      await _player.setLoopMode(
+        _repeatMode == PlayerRepeatMode.one ? LoopMode.one : LoopMode.off,
+      );
+    } catch (_) {}
     _repeatModeSubject.add(_repeatMode);
     _broadcastState();
   }

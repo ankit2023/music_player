@@ -61,10 +61,7 @@ class SongDetailsScreen extends StatefulWidget {
 class _SongDetailsScreenState extends State<SongDetailsScreen> {
   late final AudioPlayerHandler _audioHandler;
   StreamSubscription? _songSub;
-  StreamSubscription? _posSub;
   SongModel? _currentSong;
-  double _currentPosition = 0.0;
-  double _totalDuration = 180.0;
 
   @override
   void initState() {
@@ -103,17 +100,26 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
     }
 
     if (targetSong != null) {
-      _currentSong = targetSong;
-      _totalDuration = targetSong.durationInSeconds > 0
-          ? targetSong.durationInSeconds.toDouble()
-          : 180.0;
+      final songToPlay = targetSong;
+      _currentSong = songToPlay;
 
-      if (_audioHandler.currentSong?.id != targetSong.id) {
-        final songs = context.read<AudioLibraryCubit>().state.filteredSongs;
-        _audioHandler.playSong(
-          targetSong,
-          queue: songs.isNotEmpty ? songs : [targetSong],
+      if (_audioHandler.currentSong?.id != songToPlay.id) {
+        final currentQueue = _audioHandler.currentQueue;
+        final isInQueue = currentQueue.any(
+          (s) =>
+              s.id == songToPlay.id ||
+              (s.path.isNotEmpty && s.path == songToPlay.path),
         );
+
+        if (isInQueue) {
+          _audioHandler.playSong(songToPlay);
+        } else {
+          final songs = context.read<AudioLibraryCubit>().state.filteredSongs;
+          _audioHandler.playSong(
+            songToPlay,
+            queue: songs.isNotEmpty ? songs : [songToPlay],
+          );
+        }
       }
     } else {
       _currentSong = const SongModel(
@@ -131,25 +137,6 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
       if (song != null && mounted) {
         setState(() {
           _currentSong = song;
-          if (song.durationInSeconds > 0) {
-            _totalDuration = song.durationInSeconds.toDouble();
-          }
-        });
-      }
-    });
-
-    _posSub = _audioHandler.player.positionStream.listen((pos) {
-      if (mounted) {
-        setState(() {
-          _currentPosition = pos.inMilliseconds / 1000.0;
-        });
-      }
-    });
-
-    _audioHandler.player.durationStream.listen((dur) {
-      if (dur != null && dur.inSeconds > 0 && mounted) {
-        setState(() {
-          _totalDuration = dur.inMilliseconds / 1000.0;
         });
       }
     });
@@ -158,7 +145,6 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
   @override
   void dispose() {
     _songSub?.cancel();
-    _posSub?.cancel();
     super.dispose();
   }
 
@@ -316,13 +302,10 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
                   BannerAdWidget(adSize: AdSize.largeBanner),
                   Gap(16.h),
                   SongProgressBar(
-                    currentPosition: _currentPosition,
-                    totalDuration: _totalDuration > 0 ? _totalDuration : 180.0,
-                    onSeek: (val) {
-                      _audioHandler.seek(
-                        Duration(milliseconds: (val * 1000).toInt()),
-                      );
-                    },
+                    audioHandler: _audioHandler,
+                    initialDuration: song.durationInSeconds > 0
+                        ? song.durationInSeconds.toDouble()
+                        : 180.0,
                   ),
                   Gap(16.h),
                   SongPlayerControls(

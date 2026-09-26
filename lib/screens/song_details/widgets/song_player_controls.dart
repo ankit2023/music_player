@@ -42,17 +42,17 @@ class SongPlayerControls extends StatelessWidget {
       case PlayerRepeatMode.off:
         repeatIcon = Icons.repeat_rounded;
         repeatColor = textSecondary;
-        repeatTooltip = 'Repeat Off (Tap to Repeat All)';
+        repeatTooltip = 'No Repeat: Plays 1 time and stops (Tap for Repeat)';
         break;
       case PlayerRepeatMode.all:
         repeatIcon = Icons.repeat_rounded;
         repeatColor = theme.primaryColor;
-        repeatTooltip = 'Repeat All (Tap for Single Repeat)';
+        repeatTooltip = 'Repeat: Plays queue/playlist (Tap for Single Repeat)';
         break;
       case PlayerRepeatMode.one:
         repeatIcon = Icons.repeat_one_rounded;
         repeatColor = theme.primaryColor;
-        repeatTooltip = 'Single Repeat (Tap to Turn Off)';
+        repeatTooltip = 'Single Repeat: Loops current track (Tap for No Repeat)';
         break;
     }
 

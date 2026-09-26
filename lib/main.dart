@@ -6,6 +6,7 @@ import 'config/routes/app_router.dart';
 import 'config/routes/app_routes.dart';
 import 'config/theme/app_theme.dart';
 import 'core/constants/app_constants.dart';
+import 'core/services/ad_service.dart';
 import 'core/utils/di_injector.dart';
 import 'data/repositories/audio_repository.dart';
 import 'logic/audio/audio_library_cubit.dart';
@@ -34,6 +35,9 @@ class _MyAppState extends State<MyApp> {
   void initState() {
     super.initState();
     _initExternalAudioIntentHandler();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      sl<AdService>().showAppOpenAd();
+    });
   }
 
   void _initExternalAudioIntentHandler() async {

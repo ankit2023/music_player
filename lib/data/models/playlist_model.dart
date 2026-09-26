@@ -57,7 +57,7 @@ class PlaylistModel extends Equatable {
     final songsList = (json['songs'] as List<dynamic>?)
         ?.map((s) => SongModel.fromJson(s as Map<String, dynamic>))
         .toList();
-    final iconCode = (json['iconCodePoint'] as num?)?.toInt() ?? Icons.album_rounded.codePoint;
+    final iconCode = (json['iconCodePoint'] as num?)?.toInt();
 
     return PlaylistModel(
       id: json['id']?.toString() ?? '',
@@ -66,10 +66,19 @@ class PlaylistModel extends Equatable {
       gradientColors: (colorsList != null && colorsList.isNotEmpty)
           ? colorsList
           : const [Color(0xFF6366F1), Color(0xFFA855F7)],
-      // ignore: non_const_argument_for_const_parameter
-      icon: IconData(iconCode, fontFamily: 'MaterialIcons'),
+      icon: _resolveIcon(iconCode),
       songs: songsList ?? [],
     );
+  }
+
+  static IconData _resolveIcon(int? codePoint) {
+    if (codePoint == null) return Icons.album_rounded;
+    if (codePoint == Icons.music_note_rounded.codePoint) return Icons.music_note_rounded;
+    if (codePoint == Icons.playlist_play_rounded.codePoint) return Icons.playlist_play_rounded;
+    if (codePoint == Icons.favorite_rounded.codePoint) return Icons.favorite_rounded;
+    if (codePoint == Icons.queue_music_rounded.codePoint) return Icons.queue_music_rounded;
+    if (codePoint == Icons.audiotrack_rounded.codePoint) return Icons.audiotrack_rounded;
+    return Icons.album_rounded;
   }
 
   @override

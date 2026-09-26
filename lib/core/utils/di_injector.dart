@@ -11,6 +11,7 @@ import '../../logic/audio/audio_library_cubit.dart';
 import '../../logic/audio/audio_player_handler.dart';
 import '../../logic/playlist/playlist_cubit.dart';
 import '../../logic/theme/theme_cubit.dart';
+
 import '../services/ad_service.dart';
 
 final GetIt sl = GetIt.instance;
@@ -32,8 +33,9 @@ abstract final class DiInjector {
             'Active background and foreground audio playback',
         androidNotificationOngoing: true,
         androidStopForegroundOnPause: true,
-        androidNotificationIcon: 'mipmap/ic_launcher',
+        androidNotificationIcon: 'drawable/ic_stat_music',
         androidShowNotificationBadge: true,
+        androidNotificationClickStartsActivity: true,
       ),
     );
     sl.registerSingleton<AudioPlayerHandler>(audioHandler);

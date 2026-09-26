@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
@@ -16,6 +18,7 @@ class BannerAdWidget extends StatefulWidget {
 class _BannerAdWidgetState extends State<BannerAdWidget> {
   BannerAd? _bannerAd;
   bool _isLoaded = false;
+  Timer? _retryTimer;
 
   @override
   void initState() {
@@ -24,15 +27,18 @@ class _BannerAdWidgetState extends State<BannerAdWidget> {
   }
 
   void _loadBannerAd() {
-    debugPrint(
-      '[BannerAdWidget] Loading banner ad (${AdConstants.bannerAdUnitId}, isDebug: ${AdConstants.isDebug})...',
-    );
+    final adUnitId = AdConstants.bannerAdUnitId;
+
+    _bannerAd?.dispose();
     _bannerAd = BannerAd(
-      adUnitId: AdConstants.bannerAdUnitId,
+      adUnitId: adUnitId,
       size: widget.adSize,
       request: const AdRequest(),
       listener: BannerAdListener(
         onAdLoaded: (ad) {
+          debugPrint(
+            '[BannerAdWidget] BannerAd loaded successfully ($adUnitId)',
+          );
           if (mounted) {
             setState(() {
               _isLoaded = true;
@@ -41,13 +47,21 @@ class _BannerAdWidgetState extends State<BannerAdWidget> {
         },
         onAdFailedToLoad: (ad, error) {
           debugPrint(
-            '[BannerAdWidget] Failed to load banner ad: ${error.message} (code: ${error.code})',
+            '[BannerAdWidget] Failed to load banner ad ($adUnitId): ${error.message} (code: ${error.code})',
           );
           ad.dispose();
           if (mounted) {
             setState(() {
               _bannerAd = null;
               _isLoaded = false;
+            });
+
+            // Prevent infinite rapid retry loop: wait 30 seconds before retrying
+            _retryTimer?.cancel();
+            _retryTimer = Timer(const Duration(seconds: 30), () {
+              if (mounted) {
+                _loadBannerAd();
+              }
             });
           }
         },
@@ -59,7 +73,10 @@ class _BannerAdWidgetState extends State<BannerAdWidget> {
 
   @override
   void dispose() {
+    _retryTimer?.cancel();
+    _retryTimer = null;
     _bannerAd?.dispose();
+    _bannerAd = null;
     super.dispose();
   }
 

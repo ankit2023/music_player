@@ -8,21 +8,16 @@ import '../../config/theme/app_typography.dart';
 import '../../data/models/song_model.dart';
 import '../../logic/playlist/playlist_cubit.dart';
 import '../../logic/playlist/playlist_state.dart';
+import '../utils/di_injector.dart';
 import 'playlist_create_bottom_sheet.dart';
 import 'song_artwork_widget.dart';
 
 class SelectPlaylistBottomSheet extends StatelessWidget {
   final SongModel song;
 
-  const SelectPlaylistBottomSheet({
-    super.key,
-    required this.song,
-  });
+  const SelectPlaylistBottomSheet({super.key, required this.song});
 
-  static Future<void> show(
-    BuildContext context, {
-    required SongModel song,
-  }) {
+  static Future<void> show(BuildContext context, {required SongModel song}) {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -39,10 +34,12 @@ class SelectPlaylistBottomSheet extends StatelessWidget {
     PlaylistCreateBottomSheet.show(
       context,
       onCreate: (name, colors) async {
-        final cubit = context.read<PlaylistCubit>();
+        final cubit = sl<PlaylistCubit>();
         await cubit.createPlaylist(name, colors, initialSongs: [song]);
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
+          final messenger = ScaffoldMessenger.of(context);
+          Navigator.of(context).pop();
+          messenger.showSnackBar(
             SnackBar(
               content: Text('Created "$name" and added track!'),
               behavior: SnackBarBehavior.floating,
@@ -130,14 +127,15 @@ class SelectPlaylistBottomSheet extends StatelessWidget {
             // Create New Playlist option
             InkWell(
               onTap: () {
-                Navigator.of(context).pop();
                 _showNewPlaylistSheet(context);
               },
               borderRadius: BorderRadius.circular(14.r),
               child: Container(
                 padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
                 decoration: BoxDecoration(
-                  border: Border.all(color: theme.primaryColor.withValues(alpha: 0.4)),
+                  border: Border.all(
+                    color: theme.primaryColor.withValues(alpha: 0.4),
+                  ),
                   borderRadius: BorderRadius.circular(14.r),
                 ),
                 child: Row(
@@ -196,19 +194,25 @@ class SelectPlaylistBottomSheet extends StatelessWidget {
                     separatorBuilder: (_, _) => Gap(8.h),
                     itemBuilder: (context, index) {
                       final playlist = playlists[index];
-                      final alreadyAdded = playlist.songs.any((s) =>
-                          s.id == song.id ||
-                          (s.path.isNotEmpty && s.path == song.path));
+                      final alreadyAdded = playlist.songs.any(
+                        (s) =>
+                            s.id == song.id ||
+                            (s.path.isNotEmpty && s.path == song.path),
+                      );
 
                       return InkWell(
                         onTap: alreadyAdded
                             ? null
                             : () async {
-                                final cubit = context.read<PlaylistCubit>();
-                                await cubit.addSongToPlaylist(playlist.id, song);
+                                final messenger = ScaffoldMessenger.of(context);
+                                final cubit = sl<PlaylistCubit>();
+                                await cubit.addSongToPlaylist(
+                                  playlist.id,
+                                  song,
+                                );
                                 if (context.mounted) {
                                   Navigator.of(context).pop();
-                                  ScaffoldMessenger.of(context).showSnackBar(
+                                  messenger.showSnackBar(
                                     SnackBar(
                                       content: Text(
                                         'Added "${song.title}" to ${playlist.name}',
@@ -253,14 +257,18 @@ class SelectPlaylistBottomSheet extends StatelessWidget {
                                   children: [
                                     Text(
                                       playlist.name,
-                                      style: AppTypography.titleSmall(textPrimary),
+                                      style: AppTypography.titleSmall(
+                                        textPrimary,
+                                      ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     Gap(2.h),
                                     Text(
                                       '${playlist.songCount} tracks',
-                                      style: AppTypography.bodySmall(textSecondary),
+                                      style: AppTypography.bodySmall(
+                                        textSecondary,
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -272,7 +280,9 @@ class SelectPlaylistBottomSheet extends StatelessWidget {
                                     vertical: 4.h,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: theme.dividerColor.withValues(alpha: 0.5),
+                                    color: theme.dividerColor.withValues(
+                                      alpha: 0.5,
+                                    ),
                                     borderRadius: BorderRadius.circular(6.r),
                                   ),
                                   child: Row(
@@ -286,7 +296,9 @@ class SelectPlaylistBottomSheet extends StatelessWidget {
                                       Gap(4.w),
                                       Text(
                                         'Added',
-                                        style: AppTypography.labelSmall(textSecondary),
+                                        style: AppTypography.labelSmall(
+                                          textSecondary,
+                                        ),
                                       ),
                                     ],
                                   ),
