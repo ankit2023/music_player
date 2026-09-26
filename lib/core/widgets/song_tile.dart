@@ -71,9 +71,9 @@ class SongTile extends StatelessWidget {
                         'Remove',
                         style: AppTypography.labelSmall(AppColors.error)
                             .copyWith(
-                          fontSize: 10.sp,
-                          fontWeight: FontWeight.w600,
-                        ),
+                              fontSize: 10.sp,
+                              fontWeight: FontWeight.w600,
+                            ),
                       ),
                     ],
                   ),
@@ -108,12 +108,11 @@ class SongTile extends StatelessWidget {
                       Gap(2.h),
                       Text(
                         'Playlist',
-                        style: AppTypography.labelSmall(
-                          theme.primaryColor,
-                        ).copyWith(
-                          fontSize: 10.sp,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: AppTypography.labelSmall(theme.primaryColor)
+                            .copyWith(
+                              fontSize: 10.sp,
+                              fontWeight: FontWeight.w600,
+                            ),
                       ),
                     ],
                   ),
@@ -131,10 +130,7 @@ class SongTile extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: theme.dividerColor.withValues(alpha: 0.3),
                     borderRadius: BorderRadius.circular(14.r),
-                    border: Border.all(
-                      color: theme.dividerColor,
-                      width: 1,
-                    ),
+                    border: Border.all(color: theme.dividerColor, width: 1),
                   ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,

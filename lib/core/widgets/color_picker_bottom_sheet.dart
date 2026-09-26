@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
+
 import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
 import '../utils/di_injector.dart';
@@ -9,14 +10,12 @@ import '../../logic/theme/theme_cubit.dart';
 class ColorPickerBottomSheet extends StatelessWidget {
   final Color currentColor;
 
-  const ColorPickerBottomSheet({
-    super.key,
-    required this.currentColor,
-  });
+  const ColorPickerBottomSheet({super.key, required this.currentColor});
 
   static Future<void> show(BuildContext context, Color currentColor) {
     return showModalBottomSheet(
       context: context,
+      useRootNavigator: true,
       backgroundColor: Theme.of(context).cardColor,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
@@ -74,8 +73,7 @@ class ColorPickerBottomSheet extends StatelessWidget {
               itemBuilder: (context, index) {
                 final color = AppColors.primaryOptions[index];
                 final name = AppColors.primaryOptionNames[index];
-                final isSelected =
-                    color.toARGB32() == currentColor.toARGB32();
+                final isSelected = color.toARGB32() == currentColor.toARGB32();
 
                 return GestureDetector(
                   onTap: () {
@@ -93,19 +91,13 @@ class ColorPickerBottomSheet extends StatelessWidget {
                           border: isSelected
                               ? Border.all(color: Colors.white, width: 3)
                               : null,
-                          boxShadow: isSelected
-                              ? [
-                                  BoxShadow(
-                                    color: color.withValues(alpha: 0.5),
-                                    blurRadius: 10,
-                                    spreadRadius: 2,
-                                  )
-                                ]
-                              : null,
                         ),
                         child: isSelected
-                            ? const Icon(Icons.check_rounded,
-                                color: Colors.white, size: 22)
+                            ? const Icon(
+                                Icons.check_rounded,
+                                color: Colors.white,
+                                size: 22,
+                              )
                             : null,
                       ),
                       Gap(4.h),

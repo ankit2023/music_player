@@ -4,6 +4,7 @@ import 'package:gap/gap.dart';
 import '../../config/routes/app_routes.dart';
 import '../../config/theme/app_typography.dart';
 import '../../core/utils/di_injector.dart';
+import '../../core/widgets/banner_ad_widget.dart';
 import '../../data/models/onboarding_step_model.dart';
 import '../../data/services/preference_service.dart';
 import 'widgets/onboarding_indicator.dart';
@@ -101,6 +102,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             Gap(20.h),
           ],
         ),
+      ),
+      bottomNavigationBar: const SafeArea(
+        top: false,
+        child: BannerAdWidget(),
       ),
     );
   }

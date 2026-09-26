@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
+
 import '../../config/routes/app_routes.dart';
 import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
 import '../../core/utils/di_injector.dart';
+import '../../core/widgets/banner_ad_widget.dart';
 import '../../core/widgets/delete_confirm_bottom_sheet.dart';
 import '../../core/widgets/song_tile.dart';
 import '../../data/models/playlist_model.dart';
@@ -114,7 +116,6 @@ class _PlaylistSongsScreenState extends State<PlaylistSongsScreen> {
 
     return BlocBuilder<PlaylistCubit, PlaylistState>(
       builder: (context, playlistState) {
-        // Sync with latest playlist from cubit if available
         final match = playlistState.playlists
             .where((p) => p.id == _playlist.id)
             .firstOrNull;
@@ -240,48 +241,47 @@ class _PlaylistSongsScreenState extends State<PlaylistSongsScreen> {
                     return SliverPadding(
                       padding: EdgeInsets.symmetric(horizontal: 16.w),
                       sliver: SliverList(
-                        delegate: SliverChildBuilderDelegate(
-                          (context, index) {
-                            final song = _playlist.songs[index];
-                            return SongTile(
-                              song: song,
-                              isPlaying: currentPlayingId == song.id,
-                              onTap: () {
-                                audioHandler.playPlaylist(
-                                  _playlist,
-                                  initialIndex: index,
-                                  shuffle: false,
+                        delegate: SliverChildBuilderDelegate((context, index) {
+                          final song = _playlist.songs[index];
+                          return SongTile(
+                            song: song,
+                            isPlaying: currentPlayingId == song.id,
+                            onTap: () {
+                              audioHandler.playPlaylist(
+                                _playlist,
+                                initialIndex: index,
+                                shuffle: false,
+                              );
+                              context.goToSongDetails(song);
+                            },
+                            onFavoriteToggle: () {
+                              context.read<AudioLibraryCubit>().toggleFavorite(
+                                song,
+                              );
+                              setState(() {
+                                final updatedSong = song.copyWith(
+                                  isFavorite: !song.isFavorite,
                                 );
-                                context.goToSongDetails(song);
-                              },
-                              onFavoriteToggle: () {
-                                context
-                                    .read<AudioLibraryCubit>()
-                                    .toggleFavorite(song);
-                                setState(() {
-                                  final updatedSong = song.copyWith(
-                                    isFavorite: !song.isFavorite,
-                                  );
-                                  final updatedList =
-                                      List.of(_playlist.songs);
-                                  updatedList[index] = updatedSong;
-                                  _playlist =
-                                      _playlist.copyWith(songs: updatedList);
-                                });
-                              },
-                              onRemove: () => _removeSong(song),
-                            );
-                          },
-                          childCount: _playlist.songCount,
-                        ),
+                                final updatedList = List.of(_playlist.songs);
+                                updatedList[index] = updatedSong;
+                                _playlist = _playlist.copyWith(
+                                  songs: updatedList,
+                                );
+                              });
+                            },
+                            onRemove: () => _removeSong(song),
+                          );
+                        }, childCount: _playlist.songCount),
                       ),
                     );
                   },
                 ),
-              SliverToBoxAdapter(
-                child: Gap(30.h),
-              ),
+              SliverToBoxAdapter(child: Gap(30.h)),
             ],
+          ),
+          bottomNavigationBar: const SafeArea(
+            top: false,
+            child: BannerAdWidget(),
           ),
         );
       },

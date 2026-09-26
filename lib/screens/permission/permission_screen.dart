@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
+
 import '../../config/routes/app_routes.dart';
 import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
 import '../../core/native/audio_query_channel.dart';
 import '../../core/utils/di_injector.dart';
+import '../../core/widgets/banner_ad_widget.dart';
 import '../../data/repositories/audio_repository.dart';
 import '../../logic/audio/audio_library_cubit.dart';
 import 'widgets/permission_card.dart';
@@ -128,7 +130,6 @@ class _PermissionScreenState extends State<PermissionScreen>
 
   Future<void> _onProceed() async {
     if (!_audioGranted) {
-      // Must have required permission before proceeding
       await _handleGrantPermission();
       return;
     }
@@ -166,16 +167,14 @@ class _PermissionScreenState extends State<PermissionScreen>
                   children: [
                     PermissionCard(
                       title: 'Audio & Music Library',
-                      description:
-                          'Required to scan, read, and play all your local audio tracks and album metadata.',
+                      description: 'Required to scan, read, and play all your local audio tracks and album metadata.',
                       icon: Icons.audio_file_rounded,
                       isGranted: _audioGranted,
                       badgeText: _audioGranted ? 'Granted' : 'Required',
                     ),
                     PermissionCard(
                       title: 'Playback Notifications',
-                      description:
-                          'Optional. Required to show player controls and playback status on the lock screen and notification tray.',
+                      description: 'Optional. Required to show player controls and playback status on the lock screen and notification tray.',
                       icon: Icons.notifications_active_rounded,
                       isGranted: _notificationsGranted,
                       badgeText: _notificationsGranted ? 'Granted' : 'Optional',
@@ -237,8 +236,9 @@ class _PermissionScreenState extends State<PermissionScreen>
                           height: 22.r,
                           child: const CircularProgressIndicator(
                             strokeWidth: 2.5,
-                            valueColor:
-                                AlwaysStoppedAnimation<Color>(Colors.white),
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              Colors.white,
+                            ),
                           ),
                         )
                       : Row(
@@ -267,6 +267,7 @@ class _PermissionScreenState extends State<PermissionScreen>
           ),
         ),
       ),
+      bottomNavigationBar: const SafeArea(top: false, child: BannerAdWidget()),
     );
   }
 }

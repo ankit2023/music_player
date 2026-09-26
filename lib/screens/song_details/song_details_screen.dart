@@ -1,14 +1,17 @@
 import 'dart:async';
+
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import '../../config/routes/app_routes.dart';
 import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
 import '../../core/utils/di_injector.dart';
+import '../../core/widgets/banner_ad_widget.dart';
 import '../../core/widgets/select_playlist_bottom_sheet.dart';
 import '../../core/widgets/song_details_bottom_sheet.dart';
 import '../../data/models/song_model.dart';
@@ -68,17 +71,24 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
     super.initState();
     _audioHandler = sl<AudioPlayerHandler>();
 
-    // Robust model creation from primitives or existing song or active player
     SongModel? targetSong;
     if (widget.song != null) {
       targetSong = widget.song;
     } else if (widget.songId != null && widget.songId!.isNotEmpty) {
       targetSong = SongModel(
         id: widget.songId!,
-        title: widget.title?.isNotEmpty == true ? widget.title! : 'Unknown Track',
-        artist: widget.artist?.isNotEmpty == true ? widget.artist! : 'Unknown Artist',
-        album: widget.album?.isNotEmpty == true ? widget.album! : 'Device Storage',
-        duration: widget.duration?.isNotEmpty == true ? widget.duration! : '00:00',
+        title: widget.title?.isNotEmpty == true
+            ? widget.title!
+            : 'Unknown Track',
+        artist: widget.artist?.isNotEmpty == true
+            ? widget.artist!
+            : 'Unknown Artist',
+        album: widget.album?.isNotEmpty == true
+            ? widget.album!
+            : 'Device Storage',
+        duration: widget.duration?.isNotEmpty == true
+            ? widget.duration!
+            : '00:00',
         durationInSeconds: widget.durationInSeconds ?? 0,
         path: widget.path ?? '',
         contentUri: widget.contentUri,
@@ -98,7 +108,6 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
           ? targetSong.durationInSeconds.toDouble()
           : 180.0;
 
-      // If opening with a new song that isn't currently playing, start playback
       if (_audioHandler.currentSong?.id != targetSong.id) {
         final songs = context.read<AudioLibraryCubit>().state.filteredSongs;
         _audioHandler.playSong(
@@ -158,7 +167,8 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
         ? _audioHandler.currentQueue
         : context.read<AudioLibraryCubit>().state.filteredSongs;
 
-    final activeSong = _currentSong ??
+    final activeSong =
+        _currentSong ??
         (queue.isNotEmpty
             ? queue.first
             : const SongModel(
@@ -223,8 +233,9 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
               children: [
                 Text(
                   'PLAYING FROM STORAGE',
-                  style: AppTypography.labelSmall(textSecondary)
-                      .copyWith(letterSpacing: 1.2, fontWeight: FontWeight.w600),
+                  style: AppTypography.labelSmall(
+                    textSecondary,
+                  ).copyWith(letterSpacing: 1.2, fontWeight: FontWeight.w600),
                 ),
                 Text(
                   song.album,
@@ -238,7 +249,8 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
               IconButton(
                 icon: const Icon(Icons.playlist_add_rounded),
                 tooltip: 'Add to Playlist',
-                onPressed: () => SelectPlaylistBottomSheet.show(context, song: song),
+                onPressed: () =>
+                    SelectPlaylistBottomSheet.show(context, song: song),
               ),
               IconButton(
                 icon: const Icon(Icons.info_outline_rounded),
@@ -250,14 +262,13 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
           ),
           body: SafeArea(
             child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
               padding: EdgeInsets.symmetric(vertical: 8.h),
               child: Column(
                 children: [
                   Gap(12.h),
                   SongAlbumArtView(song: song, isPlaying: isPlaying),
                   Gap(24.h),
-                  // Title, Artist, & Favorite Row
+
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: 24.w),
                     child: Row(
@@ -293,18 +304,24 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
                             size: 28.sp,
                           ),
                           onPressed: () {
-                            context.read<AudioLibraryCubit>().toggleFavorite(song);
+                            context.read<AudioLibraryCubit>().toggleFavorite(
+                              song,
+                            );
                           },
                         ),
                       ],
                     ),
                   ),
                   Gap(16.h),
+                  BannerAdWidget(adSize: AdSize.largeBanner),
+                  Gap(16.h),
                   SongProgressBar(
                     currentPosition: _currentPosition,
                     totalDuration: _totalDuration > 0 ? _totalDuration : 180.0,
                     onSeek: (val) {
-                      _audioHandler.seek(Duration(milliseconds: (val * 1000).toInt()));
+                      _audioHandler.seek(
+                        Duration(milliseconds: (val * 1000).toInt()),
+                      );
                     },
                   ),
                   Gap(16.h),
@@ -319,10 +336,12 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
                     onToggleRepeat: () => _audioHandler.toggleRepeat(),
                   ),
                   Gap(20.h),
-                  // Bottom Queue & Audio Quality Row
+
                   Padding(
-                    padding:
-                        EdgeInsets.symmetric(horizontal: 24.w, vertical: 8.h),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 24.w,
+                      vertical: 8.h,
+                    ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [

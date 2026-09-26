@@ -134,7 +134,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       IconButton(
                         onPressed: () => cubit.toggleSortOrder(),
-                        icon: Icon(Icons.sort, size: 18.sp, color: textPrimary),
+                        icon: Transform.flip(
+                          flipY: !state.isAscending,
+                          child: Icon(
+                            Icons.sort,
+                            size: 18.sp,
+                            color: textPrimary,
+                          ),
+                        ),
                         tooltip: state.isAscending ? 'Ascending' : 'Descending',
                         visualDensity: VisualDensity.compact,
                       ),
@@ -243,7 +250,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                   );
                                   context.goToSongDetails(song);
                                 },
-                                onFavoriteToggle: () => cubit.toggleFavorite(song),
+                                onFavoriteToggle: () =>
+                                    cubit.toggleFavorite(song),
                               );
                             },
                           );

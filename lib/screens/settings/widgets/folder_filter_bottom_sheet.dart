@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
+
 import '../../../config/theme/app_colors.dart';
 import '../../../config/theme/app_typography.dart';
 import '../../../logic/audio/audio_library_cubit.dart';
@@ -13,6 +14,7 @@ class FolderFilterBottomSheet extends StatelessWidget {
   static Future<void> show(BuildContext context) {
     return showModalBottomSheet(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => const FolderFilterBottomSheet(),
@@ -60,19 +62,21 @@ class FolderFilterBottomSheet extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Filter Audio Folders',
-                        style: AppTypography.titleLarge(textPrimary),
-                      ),
-                      Gap(4.h),
-                      Text(
-                        'Uncheck folders to hide their songs from your library',
-                        style: AppTypography.bodySmall(textSecondary),
-                      ),
-                    ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Filter Audio Folders',
+                          style: AppTypography.titleLarge(textPrimary),
+                        ),
+                        Gap(4.h),
+                        Text(
+                          'Uncheck folders to hide their songs from your library',
+                          style: AppTypography.bodySmall(textSecondary),
+                        ),
+                      ],
+                    ),
                   ),
                   if (excluded.isNotEmpty)
                     TextButton(
@@ -133,7 +137,9 @@ class FolderFilterBottomSheet extends StatelessWidget {
                             isHidden
                                 ? Icons.folder_off_rounded
                                 : Icons.folder_rounded,
-                            color: isHidden ? textSecondary : theme.primaryColor,
+                            color: isHidden
+                                ? textSecondary
+                                : theme.primaryColor,
                             size: 22.sp,
                           ),
                         ),

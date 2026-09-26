@@ -93,10 +93,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          'Settings',
-          style: AppTypography.titleLarge(textPrimary),
-        ),
+        title: Text('Settings', style: AppTypography.titleLarge(textPrimary)),
       ),
       body: BlocBuilder<ThemeCubit, ThemeState>(
         bloc: sl<ThemeCubit>(),
@@ -117,18 +114,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     subtitle: 'Customize player highlights and buttons',
                     leadingIcon: Icons.palette_rounded,
                     trailing: Container(
-                      width: 28.r,
-                      height: 28.r,
+                      width: 38.r,
+                      height: 38.r,
                       decoration: BoxDecoration(
                         color: themeState.primaryColor,
                         shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: themeState.primaryColor.withValues(alpha: 0.4),
-                            blurRadius: 6,
-                            spreadRadius: 1,
-                          ),
-                        ],
                       ),
                     ),
                     onTap: () => ColorPickerBottomSheet.show(
@@ -137,12 +127,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
 
-                  // Library & Audio Filtering Section
-                  const SettingsSectionHeader(title: 'Audio Filtering & Library'),
+                  const SettingsSectionHeader(
+                    title: 'Audio Filtering & Library',
+                  ),
 
-                  // Duration Filter Slider
                   Container(
-                    margin: EdgeInsets.symmetric(horizontal: 16.w, vertical: 4.h),
+                    margin: EdgeInsets.symmetric(
+                      horizontal: 16.w,
+                      vertical: 4.h,
+                    ),
                     padding: EdgeInsets.all(16.r),
                     decoration: BoxDecoration(
                       color: theme.cardColor,
@@ -157,7 +150,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             Container(
                               padding: EdgeInsets.all(8.r),
                               decoration: BoxDecoration(
-                                color: theme.primaryColor.withValues(alpha: 0.12),
+                                color: theme.primaryColor.withValues(
+                                  alpha: 0.12,
+                                ),
                                 borderRadius: BorderRadius.circular(10.r),
                               ),
                               child: Icon(
@@ -173,14 +168,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 children: [
                                   Text(
                                     'Duration Filter Slider',
-                                    style: AppTypography.titleSmall(textPrimary),
+                                    style: AppTypography.titleSmall(
+                                      textPrimary,
+                                    ),
                                   ),
                                   Gap(2.h),
                                   Text(
                                     _formatDurationLabel(
                                       libraryState.minDurationSeconds,
                                     ),
-                                    style: AppTypography.bodySmall(textSecondary),
+                                    style: AppTypography.bodySmall(
+                                      textSecondary,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -200,8 +199,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   activeTrackColor: theme.primaryColor,
                                   inactiveTrackColor: theme.dividerColor,
                                   thumbColor: theme.primaryColor,
-                                  overlayColor: theme.primaryColor
-                                      .withValues(alpha: 0.2),
+                                  overlayColor: theme.primaryColor.withValues(
+                                    alpha: 0.2,
+                                  ),
                                   trackHeight: 4.h,
                                 ),
                                 child: Slider(
@@ -227,7 +227,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
 
-                  // Folder Filter Tile
                   SettingsTile(
                     title: 'Folder Filter',
                     subtitle: excludedFoldersCount == 0
