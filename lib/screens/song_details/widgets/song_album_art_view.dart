@@ -86,6 +86,8 @@ class _SongAlbumArtViewState extends State<SongAlbumArtView> {
                   thumbnailBytes,
                   fit: BoxFit.cover,
                   gaplessPlayback: true,
+                  cacheWidth: 600,
+                  cacheHeight: 600,
                 ),
               ),
             )
