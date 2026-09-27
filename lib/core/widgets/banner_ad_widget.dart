@@ -7,10 +7,10 @@ import '../services/ad_service.dart';
 import '../utils/di_injector.dart';
 
 class BannerAdWidget extends StatefulWidget {
-  final AdSize? adSize;
-  final EdgeInsetsGeometry? margin;
+  const BannerAdWidget({super.key, this.adSize = AdSize.banner, this.margin});
 
-  const BannerAdWidget({super.key, this.adSize, this.margin});
+  final AdSize adSize;
+  final EdgeInsets? margin;
 
   @override
   State<BannerAdWidget> createState() => _BannerAdWidgetState();
@@ -44,27 +44,11 @@ class _BannerAdWidgetState extends State<BannerAdWidget> {
     if (!mounted || _isLoading) return;
     _isLoading = true;
 
-    AdSize size = widget.adSize ?? AdSize.banner;
-    if (widget.adSize == null && mounted) {
-      final width = MediaQuery.of(context).size.width.truncate();
-      final adaptiveSize =
-          await AdSize.getLargeAnchoredAdaptiveBannerAdSize(width);
-      if (adaptiveSize != null) {
-        size = adaptiveSize;
-      }
-    }
-
-    if (!mounted) {
-      _isLoading = false;
-      return;
-    }
-
     await _bannerAd?.dispose();
-    _bannerAd = null;
 
     final adUnitId = AdService.bannerAdUnitId;
     final ad = _adService.createBannerAd(
-      size: size,
+      size: widget.adSize,
       onAdLoaded: (banner) {
         debugPrint(
           '[BannerAdWidget] BannerAd loaded successfully ($adUnitId, size: ${banner.size.width}x${banner.size.height})',
@@ -82,9 +66,13 @@ class _BannerAdWidgetState extends State<BannerAdWidget> {
           '[BannerAdWidget] Failed to load banner ad ($adUnitId): ${error.message} (code: ${error.code})',
         );
         if (error.code == 3) {
-          debugPrint(
-            '[BannerAdWidget] Hint: Code 3 = NO_FILL. Often caused by: (1) Ad unit created within last 24-48h, (2) App not linked to Google Play Store in AdMob Console, (3) High eCPM floor, or (4) Testing without test device configuration.',
-          );
+          debugPrint('''
+[BannerAdWidget] Hint: Code 3 = NO_FILL. Often caused by: 
+  (1) Ad unit created within last 24-48h, 
+  (2) App not linked to Google Play Store in AdMob Console, 
+  (3) High eCPM floor, or 
+  (4) Testing without test device configuration.
+''');
         }
         banner.dispose();
         if (mounted) {

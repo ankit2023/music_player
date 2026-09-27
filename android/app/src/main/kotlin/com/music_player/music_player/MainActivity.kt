@@ -1,6 +1,8 @@
 package com.music_player.music_player
 
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Bundle
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -41,6 +43,55 @@ class MainActivity : AudioServiceActivity() {
             AudioQueryPlugin.CHANNEL_NAME
         )
         audioQueryPlugin = AudioQueryPlugin(this, channel, initialAudioUri)
+
+        // Setup Home Screen Widget Method Channel
+        val widgetChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.music_player.widget"
+        )
+        MusicWidgetProvider.widgetChannel = widgetChannel
+        widgetChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "updateWidget" -> {
+                    val title = call.argument<String>("title") ?: "Music Player"
+                    val artist = call.argument<String>("artist") ?: "Select a song to play"
+                    val durationMs = call.argument<Number>("durationMs")?.toLong() ?: 0L
+                    val positionMs = call.argument<Number>("positionMs")?.toLong() ?: 0L
+                    val isPlaying = call.argument<Boolean>("isPlaying") ?: false
+                    val repeatMode = call.argument<String>("repeatMode") ?: "all"
+                    val isShuffle = call.argument<Boolean>("isShuffle") ?: false
+                    val artBytes = call.argument<ByteArray>("artworkBytes")
+
+                    var bitmap: Bitmap? = null
+                    if (artBytes != null && artBytes.isNotEmpty()) {
+                        try {
+                            bitmap = BitmapFactory.decodeByteArray(artBytes, 0, artBytes.size)
+                        } catch (_: Throwable) {}
+                    }
+
+                    MusicWidgetProvider.updateWidgetState(
+                        this@MainActivity,
+                        title,
+                        artist,
+                        durationMs,
+                        positionMs,
+                        isPlaying,
+                        repeatMode,
+                        isShuffle,
+                        bitmap
+                    )
+                    result.success(true)
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        if (MusicWidgetProvider.widgetChannel != null) {
+            MusicWidgetProvider.widgetChannel = null
+        }
+        super.onDestroy()
     }
 
     override fun onRequestPermissionsResult(

@@ -13,6 +13,7 @@ import '../../logic/playlist/playlist_cubit.dart';
 import '../../logic/theme/theme_cubit.dart';
 
 import '../services/ad_service.dart';
+import '../services/home_widget_service.dart';
 
 final GetIt sl = GetIt.instance;
 
@@ -54,6 +55,12 @@ abstract final class DiInjector {
     sl.registerLazySingleton<AudioRepository>(
       () => AudioRepositoryImpl(sl<AudioQueryChannel>()),
     );
+
+    final homeWidgetService = HomeWidgetService(
+      sl<AudioPlayerHandler>(),
+      sl<AudioRepository>(),
+    );
+    sl.registerSingleton<HomeWidgetService>(homeWidgetService);
 
     sl.registerLazySingleton<ThemeCubit>(
       () => ThemeCubit(sl<PreferenceService>()),

@@ -398,6 +398,20 @@ class AudioQueryPlugin(
     // Audio Thumbnail Loading
     // -------------------------------------------------------------
 
+    private fun calculateInSampleSize(options: BitmapFactory.Options, reqWidth: Int, reqHeight: Int): Int {
+        val height = options.outHeight
+        val width = options.outWidth
+        var inSampleSize = 1
+        if (reqWidth > 0 && reqHeight > 0 && (height > reqHeight || width > reqWidth)) {
+            val halfHeight = height / 2
+            val halfWidth = width / 2
+            while ((halfHeight / inSampleSize) >= reqHeight && (halfWidth / inSampleSize) >= reqWidth) {
+                inSampleSize *= 2
+            }
+        }
+        return inSampleSize
+    }
+
     private fun getAudioThumbnail(
         songId: Long,
         albumId: Long,
@@ -410,13 +424,15 @@ class AudioQueryPlugin(
             try {
                 var bitmap: Bitmap? = null
                 val contentResolver = activity.contentResolver
+                val targetW = if (width > 0) width else 300
+                val targetH = if (height > 0) height else 300
 
                 // 1. Android 10+ (API 29+) loadThumbnail
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && songId > 0) {
                     try {
                         val trackUri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, songId)
-                        bitmap = contentResolver.loadThumbnail(trackUri, Size(width, height), null)
-                    } catch (_: Exception) {}
+                        bitmap = contentResolver.loadThumbnail(trackUri, Size(targetW, targetH), null)
+                    } catch (_: Throwable) {}
                 }
 
                 // 2. Fallback to Album Art URI
@@ -424,31 +440,49 @@ class AudioQueryPlugin(
                     try {
                         val artUri = ContentUris.withAppendedId(Uri.parse("content://media/external/audio/albumart"), albumId)
                         contentResolver.openInputStream(artUri)?.use { stream ->
-                            bitmap = BitmapFactory.decodeStream(stream)
+                            val bytes = stream.readBytes()
+                            val boundsOptions = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, boundsOptions)
+                            val decodeOptions = BitmapFactory.Options().apply {
+                                inSampleSize = calculateInSampleSize(boundsOptions, targetW, targetH)
+                                inPreferredConfig = Bitmap.Config.RGB_565
+                            }
+                            bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOptions)
                         }
-                    } catch (_: Exception) {}
+                    } catch (_: Throwable) {}
                 }
 
                 // 3. Fallback to MediaMetadataRetriever embedded picture from file path
                 if (bitmap == null && path.isNotBlank()) {
+                    var retriever: android.media.MediaMetadataRetriever? = null
                     try {
                         val file = File(path)
                         if (file.exists() && file.canRead()) {
-                            val retriever = android.media.MediaMetadataRetriever()
+                            retriever = android.media.MediaMetadataRetriever()
                             retriever.setDataSource(path)
                             val artBytes = retriever.embeddedPicture
-                            retriever.release()
-                            if (artBytes != null) {
-                                bitmap = BitmapFactory.decodeByteArray(artBytes, 0, artBytes.size)
+                            if (artBytes != null && artBytes.isNotEmpty()) {
+                                val boundsOptions = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                                BitmapFactory.decodeByteArray(artBytes, 0, artBytes.size, boundsOptions)
+                                val decodeOptions = BitmapFactory.Options().apply {
+                                    inSampleSize = calculateInSampleSize(boundsOptions, targetW, targetH)
+                                    inPreferredConfig = Bitmap.Config.RGB_565
+                                }
+                                bitmap = BitmapFactory.decodeByteArray(artBytes, 0, artBytes.size, decodeOptions)
                             }
                         }
-                    } catch (_: Exception) {}
+                    } catch (_: Throwable) {
+                    } finally {
+                        try {
+                            retriever?.release()
+                        } catch (_: Throwable) {}
+                    }
                 }
 
                 val finalBitmap = bitmap
                 if (finalBitmap != null) {
                     val stream = ByteArrayOutputStream()
-                    finalBitmap.compress(Bitmap.CompressFormat.JPEG, 85, stream)
+                    finalBitmap.compress(Bitmap.CompressFormat.JPEG, 80, stream)
                     val byteArray = stream.toByteArray()
                     activity.runOnUiThread {
                         result.success(byteArray)
@@ -458,9 +492,9 @@ class AudioQueryPlugin(
                         result.success(null)
                     }
                 }
-            } catch (e: Exception) {
+            } catch (t: Throwable) {
                 activity.runOnUiThread {
-                    result.error("ERR_THUMBNAIL", "Failed to retrieve thumbnail: ${e.message}", null)
+                    result.success(null)
                 }
             }
         }
