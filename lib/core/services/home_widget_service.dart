@@ -19,11 +19,9 @@ class HomeWidgetService {
   StreamSubscription? _playbackSub;
   StreamSubscription? _repeatSub;
   StreamSubscription? _shuffleSub;
-  StreamSubscription? _posSub;
 
   SongModel? _lastSong;
   Uint8List? _lastArtBytes;
-  DateTime? _lastPosUpdateTime;
 
   HomeWidgetService(this._audioHandler, this._audioRepository) {
     _initChannel();
@@ -113,19 +111,6 @@ class HomeWidgetService {
     _shuffleSub = _audioHandler.shuffleModeStream.listen((_) {
       updateWidget();
     });
-
-    // 5. Playback position updates (throttled to 1 sec)
-    _posSub = _audioHandler.player.positionStream.listen((pos) {
-      final isPlaying = _audioHandler.playbackState.value.playing;
-      if (!isPlaying) return;
-
-      final now = DateTime.now();
-      if (_lastPosUpdateTime == null ||
-          now.difference(_lastPosUpdateTime!).inMilliseconds >= 1000) {
-        _lastPosUpdateTime = now;
-        updateWidget();
-      }
-    });
   }
 
   Future<void> updateWidget({SongModel? newSong}) async {
@@ -161,8 +146,8 @@ class HomeWidgetService {
       try {
         final bytes = await _audioRepository.getSongThumbnail(
           song,
-          width: 120,
-          height: 120,
+          width: 200,
+          height: 200,
         );
         // Ensure this song is still the active one before committing artwork
         if (_lastSong?.id == song.id) {
@@ -228,6 +213,5 @@ class HomeWidgetService {
     _playbackSub?.cancel();
     _repeatSub?.cancel();
     _shuffleSub?.cancel();
-    _posSub?.cancel();
   }
 }

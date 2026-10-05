@@ -1,280 +1,204 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical"
+    android:layout_height="wrap_content"
+    android:layout_gravity="center"
     android:background="@drawable/widget_background"
+    android:baselineAligned="false"
     android:gravity="center_vertical"
-    android:paddingStart="14dp"
-    android:paddingEnd="14dp"
-    android:paddingTop="8dp"
-    android:paddingBottom="8dp">
+    android:orientation="horizontal"
+    android:paddingStart="12dp"
+    android:paddingTop="12dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="12dp"
+    tools:ignore="HardcodedText">
 
-    <!-- Row 1: Artwork + Song Title & Artist & Durations (Fixed 56dp height to prevent any layout breaking) -->
+    <!-- Left: Album Art Thumbnail (Rounded rectangle) -->
+    <FrameLayout
+        android:id="@+id/widget_art_container"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
+        android:layout_gravity="center_vertical"
+        android:background="@drawable/widget_artwork_background">
+
+        <ImageView
+            android:id="@+id/widget_album_art"
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:contentDescription="@string/widget_album_art_desc"
+            android:scaleType="centerCrop"
+            android:src="@drawable/widget_default_album_art" />
+    </FrameLayout>
+
+    <!-- Right: Title, Subtitle, and Controls Column -->
     <LinearLayout
-        android:id="@+id/widget_info_container"
-        android:layout_width="match_parent"
-        android:layout_height="56dp"
+        android:id="@+id/widget_content_container"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="14dp"
+        android:layout_weight="1"
         android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:orientation="vertical">
 
-        <!-- Album Art Thumbnail (Fixed 56x56dp) -->
-        <FrameLayout
-            android:layout_width="56dp"
-            android:layout_height="56dp">
-
-            <ImageView
-                android:id="@+id/widget_album_art"
-                android:layout_width="56dp"
-                android:layout_height="56dp"
-                android:scaleType="centerCrop"
-                android:src="@drawable/widget_default_album_art"
-                android:contentDescription="Album Art" />
-        </FrameLayout>
-
-        <!-- Song Metadata Column -->
+        <!-- Title & Subtitle Area (Click opens app) -->
         <LinearLayout
-            android:layout_width="0dp"
+            android:id="@+id/widget_info_container"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="12dp"
-            android:orientation="vertical"
-            android:gravity="center_vertical">
+            android:orientation="vertical">
 
-            <!-- Title Line (Single line, strictly guaranteed non-collapsible) -->
+            <!-- Title Line -->
             <TextView
                 android:id="@+id/widget_song_title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Music Player"
-                android:textColor="#FFFFFF"
-                android:textSize="14sp"
-                android:textStyle="bold"
-                android:singleLine="true"
+                android:ellipsize="end"
                 android:maxLines="1"
-                android:ellipsize="end" />
+                android:singleLine="true"
+                android:text="@string/widget_default_title"
+                android:textColor="#FFFFFF"
+                android:textSize="15sp"
+                android:textStyle="bold" />
 
-            <!-- Artist + Duration Line (Below song title) -->
-            <LinearLayout
+            <!-- Subtitle Line (Artist) -->
+            <TextView
+                android:id="@+id/widget_song_artist"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="3dp"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-
-                <TextView
-                    android:id="@+id/widget_song_artist"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="Select a song to play"
-                    android:textColor="#A0A5B8"
-                    android:textSize="11sp"
-                    android:singleLine="true"
-                    android:maxLines="1"
-                    android:ellipsize="end" />
-
-                <TextView
-                    android:id="@+id/widget_song_duration"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:text="00:00 / 00:00"
-                    android:textColor="#848A9E"
-                    android:textSize="11sp"
-                    android:singleLine="true"
-                    android:maxLines="1" />
-            </LinearLayout>
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:singleLine="true"
+                android:text="@string/widget_default_artist"
+                android:textColor="#B0B4C4"
+                android:textSize="12sp" />
         </LinearLayout>
-    </LinearLayout>
 
-    <!-- Row 2: Interactive Seekable Progress Bar (Touch to seek directly from home screen) -->
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="22dp"
-        android:layout_marginTop="6dp"
-        android:layout_marginBottom="6dp">
-
-        <!-- Progress Bar Indicator -->
-        <ProgressBar
-            android:id="@+id/widget_progress_bar"
-            style="@android:style/Widget.ProgressBar.Horizontal"
-            android:layout_width="match_parent"
-            android:layout_height="4dp"
-            android:layout_gravity="center_vertical"
-            android:max="1000"
-            android:progress="0"
-            android:progressDrawable="@drawable/widget_progress_drawable" />
-
-        <!-- 10 Touch-To-Seek Zones covering the Progress Bar (FrameLayout is supported in RemoteViews) -->
+        <!-- Playback Controls Row: Space-between evenly distributed across the row -->
         <LinearLayout
+            android:id="@+id/widget_controls_container"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:baselineAligned="false"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
 
+            <!-- Shuffle Button (Small: 34x34dp) -->
             <FrameLayout
-                android:id="@+id/widget_seek_10"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@android:color/transparent" />
-
-            <FrameLayout
-                android:id="@+id/widget_seek_20"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@android:color/transparent" />
-
-            <FrameLayout
-                android:id="@+id/widget_seek_30"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@android:color/transparent" />
-
-            <FrameLayout
-                android:id="@+id/widget_seek_40"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@android:color/transparent" />
-
-            <FrameLayout
-                android:id="@+id/widget_seek_50"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@android:color/transparent" />
-
-            <FrameLayout
-                android:id="@+id/widget_seek_60"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@android:color/transparent" />
-
-            <FrameLayout
-                android:id="@+id/widget_seek_70"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@android:color/transparent" />
-
-            <FrameLayout
-                android:id="@+id/widget_seek_80"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@android:color/transparent" />
-
-            <FrameLayout
-                android:id="@+id/widget_seek_90"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@android:color/transparent" />
-
-            <FrameLayout
-                android:id="@+id/widget_seek_100"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@android:color/transparent" />
-        </LinearLayout>
-    </FrameLayout>
-
-    <!-- Row 3: Playback Controls (Shuffle, Previous, Play/Pause, Next, Repeat) -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="44dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <!-- Shuffle Button Container -->
-        <FrameLayout
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1">
-
-            <ImageButton
-                android:id="@+id/widget_btn_shuffle"
                 android:layout_width="34dp"
-                android:layout_height="34dp"
-                android:layout_gravity="center"
-                android:background="@android:color/transparent"
-                android:src="@drawable/ic_action_shuffle_off"
-                android:scaleType="centerInside"
-                android:contentDescription="Shuffle" />
-        </FrameLayout>
+                android:layout_height="34dp">
 
-        <!-- Previous Button Container -->
-        <FrameLayout
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1">
+                <ImageButton
+                    android:id="@+id/widget_btn_shuffle"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/widget_btn_rounded_bg"
+                    android:contentDescription="@string/widget_btn_shuffle_desc"
+                    android:padding="8dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_action_shuffle_off"
+                    tools:ignore="TouchTargetSizeCheck" />
+            </FrameLayout>
 
-            <ImageButton
-                android:id="@+id/widget_btn_prev"
-                android:layout_width="34dp"
-                android:layout_height="34dp"
-                android:layout_gravity="center"
-                android:background="@android:color/transparent"
-                android:src="@drawable/ic_action_previous"
-                android:scaleType="centerInside"
-                android:contentDescription="Previous" />
-        </FrameLayout>
+            <!-- Spacer 1 -->
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
 
-        <!-- Play/Pause Button Container (Prominent Accent Circle) -->
-        <FrameLayout
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1">
+            <!-- Previous Button (Medium: 38x38dp) -->
+            <FrameLayout
+                android:layout_width="38dp"
+                android:layout_height="38dp">
 
-            <ImageButton
-                android:id="@+id/widget_btn_play_pause"
+                <ImageButton
+                    android:id="@+id/widget_btn_prev"
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/widget_btn_rounded_bg"
+                    android:contentDescription="@string/widget_btn_prev_desc"
+                    android:padding="9dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_action_previous"
+                    tools:ignore="TouchTargetSizeCheck" />
+            </FrameLayout>
+
+            <!-- Spacer 2 -->
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <!-- Play/Pause Button (Primary: 44x44dp) -->
+            <FrameLayout
                 android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:layout_gravity="center"
-                android:background="@drawable/widget_play_btn_bg"
-                android:src="@drawable/ic_action_play"
-                android:scaleType="centerInside"
-                android:contentDescription="Play or Pause" />
-        </FrameLayout>
+                android:layout_height="44dp">
 
-        <!-- Next Button Container -->
-        <FrameLayout
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1">
+                <ImageButton
+                    android:id="@+id/widget_btn_play_pause"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/widget_play_btn_bg"
+                    android:contentDescription="@string/widget_btn_play_desc"
+                    android:padding="10dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_action_play"
+                    tools:ignore="TouchTargetSizeCheck" />
+            </FrameLayout>
 
-            <ImageButton
-                android:id="@+id/widget_btn_next"
+            <!-- Spacer 3 -->
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <!-- Next Button (Medium: 38x38dp) -->
+            <FrameLayout
+                android:layout_width="38dp"
+                android:layout_height="38dp">
+
+                <ImageButton
+                    android:id="@+id/widget_btn_next"
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/widget_btn_rounded_bg"
+                    android:contentDescription="@string/widget_btn_next_desc"
+                    android:padding="9dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_action_next"
+                    tools:ignore="TouchTargetSizeCheck" />
+            </FrameLayout>
+
+            <!-- Spacer 4 -->
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <!-- Repeat Button (Small: 34x34dp) -->
+            <FrameLayout
                 android:layout_width="34dp"
-                android:layout_height="34dp"
-                android:layout_gravity="center"
-                android:background="@android:color/transparent"
-                android:src="@drawable/ic_action_next"
-                android:scaleType="centerInside"
-                android:contentDescription="Next" />
-        </FrameLayout>
+                android:layout_height="34dp">
 
-        <!-- Repeat Button Container -->
-        <FrameLayout
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1">
-
-            <ImageButton
-                android:id="@+id/widget_btn_repeat"
-                android:layout_width="34dp"
-                android:layout_height="34dp"
-                android:layout_gravity="center"
-                android:background="@android:color/transparent"
-                android:src="@drawable/ic_action_repeat_all"
-                android:scaleType="centerInside"
-                android:contentDescription="Repeat Mode" />
-        </FrameLayout>
+                <ImageButton
+                    android:id="@+id/widget_btn_repeat"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/widget_btn_rounded_bg"
+                    android:contentDescription="@string/widget_btn_repeat_desc"
+                    android:padding="8dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_action_repeat_all"
+                    tools:ignore="TouchTargetSizeCheck" />
+            </FrameLayout>
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>

@@ -3,4 +3,12 @@
     <string name="app_name">Music Player</string>
     <string name="widget_name">Music Player</string>
     <string name="widget_description">Compact music player shortcut widget with playback controls</string>
+    <string name="widget_default_title">Music Player</string>
+    <string name="widget_default_artist">Select a song to play</string>
+    <string name="widget_album_art_desc">Album Art</string>
+    <string name="widget_btn_play_desc">Play or Pause</string>
+    <string name="widget_btn_prev_desc">Previous</string>
+    <string name="widget_btn_next_desc">Next</string>
+    <string name="widget_btn_shuffle_desc">Shuffle</string>
+    <string name="widget_btn_repeat_desc">Repeat Mode</string>
 </resources>
