@@ -76,20 +76,22 @@
                 android:textSize="12sp" />
         </LinearLayout>
 
-        <!-- Playback Controls Row: Space-between evenly distributed across the row -->
+        <!-- Playback Controls Row: 5 full-width touch zones ensuring NO dead spots or missed touches -->
         <LinearLayout
             android:id="@+id/widget_controls_container"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="44dp"
             android:layout_marginTop="4dp"
             android:baselineAligned="false"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <!-- Shuffle Button (Small: 34x34dp) -->
+            <!-- Shuffle Touch Zone (20% width) -->
             <FrameLayout
-                android:layout_width="34dp"
-                android:layout_height="34dp">
+                android:id="@+id/widget_btn_shuffle_container"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1">
 
                 <ImageButton
                     android:id="@+id/widget_btn_shuffle"
@@ -104,16 +106,12 @@
                     tools:ignore="TouchTargetSizeCheck" />
             </FrameLayout>
 
-            <!-- Spacer 1 -->
+            <!-- Previous Touch Zone (20% width) -->
             <FrameLayout
+                android:id="@+id/widget_btn_prev_container"
                 android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_weight="1" />
-
-            <!-- Previous Button (Medium: 38x38dp) -->
-            <FrameLayout
-                android:layout_width="38dp"
-                android:layout_height="38dp">
+                android:layout_height="44dp"
+                android:layout_weight="1">
 
                 <ImageButton
                     android:id="@+id/widget_btn_prev"
@@ -128,16 +126,12 @@
                     tools:ignore="TouchTargetSizeCheck" />
             </FrameLayout>
 
-            <!-- Spacer 2 -->
+            <!-- Play/Pause Touch Zone (20% width) -->
             <FrameLayout
+                android:id="@+id/widget_btn_play_pause_container"
                 android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_weight="1" />
-
-            <!-- Play/Pause Button (Primary: 44x44dp) -->
-            <FrameLayout
-                android:layout_width="44dp"
-                android:layout_height="44dp">
+                android:layout_height="44dp"
+                android:layout_weight="1">
 
                 <ImageButton
                     android:id="@+id/widget_btn_play_pause"
@@ -152,16 +146,12 @@
                     tools:ignore="TouchTargetSizeCheck" />
             </FrameLayout>
 
-            <!-- Spacer 3 -->
+            <!-- Next Touch Zone (20% width) -->
             <FrameLayout
+                android:id="@+id/widget_btn_next_container"
                 android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_weight="1" />
-
-            <!-- Next Button (Medium: 38x38dp) -->
-            <FrameLayout
-                android:layout_width="38dp"
-                android:layout_height="38dp">
+                android:layout_height="44dp"
+                android:layout_weight="1">
 
                 <ImageButton
                     android:id="@+id/widget_btn_next"
@@ -176,16 +166,12 @@
                     tools:ignore="TouchTargetSizeCheck" />
             </FrameLayout>
 
-            <!-- Spacer 4 -->
+            <!-- Repeat Touch Zone (20% width) -->
             <FrameLayout
+                android:id="@+id/widget_btn_repeat_container"
                 android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_weight="1" />
-
-            <!-- Repeat Button (Small: 34x34dp) -->
-            <FrameLayout
-                android:layout_width="34dp"
-                android:layout_height="34dp">
+                android:layout_height="44dp"
+                android:layout_weight="1">
 
                 <ImageButton
                     android:id="@+id/widget_btn_repeat"

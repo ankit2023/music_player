@@ -386,12 +386,8 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
     if (_currentIndex < _activeQueue.length - 1) {
       _currentIndex++;
     } else {
-      if (_repeatMode == PlayerRepeatMode.all) {
-        if (_isShuffle) _rebuildActiveQueue();
-        _currentIndex = 0;
-      } else {
-        return; // At end and repeat not set to all
-      }
+      if (_isShuffle) _rebuildActiveQueue();
+      _currentIndex = 0;
     }
 
     _currentSong = _activeQueue[_currentIndex];
@@ -474,7 +470,10 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
 
   /// Direct helper to toggle play / pause
   Future<void> togglePlayPause() async {
-    if (_player.playing) {
+    if (_player.processingState == ProcessingState.completed) {
+      await _player.seek(Duration.zero);
+      await _player.play();
+    } else if (_player.playing) {
       await pause();
     } else {
       await play();

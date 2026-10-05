@@ -44,53 +44,22 @@ class MainActivity : AudioServiceActivity() {
         )
         audioQueryPlugin = AudioQueryPlugin(this, channel, initialAudioUri)
 
-        // Setup Home Screen Widget Method Channel
-        val widgetChannel = MethodChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
-            "com.music_player.widget"
-        )
-        MusicWidgetProvider.widgetChannel = widgetChannel
-        widgetChannel.setMethodCallHandler { call, result ->
-            when (call.method) {
-                "updateWidget" -> {
-                    val title = call.argument<String>("title") ?: "Music Player"
-                    val artist = call.argument<String>("artist") ?: "Select a song to play"
-                    val durationMs = call.argument<Number>("durationMs")?.toLong() ?: 0L
-                    val positionMs = call.argument<Number>("positionMs")?.toLong() ?: 0L
-                    val isPlaying = call.argument<Boolean>("isPlaying") ?: false
-                    val repeatMode = call.argument<String>("repeatMode") ?: "all"
-                    val isShuffle = call.argument<Boolean>("isShuffle") ?: false
-                    val artBytes = call.argument<ByteArray>("artworkBytes")
-
-                    var bitmap: Bitmap? = null
-                    if (artBytes != null && artBytes.isNotEmpty()) {
-                        try {
-                            bitmap = BitmapFactory.decodeByteArray(artBytes, 0, artBytes.size)
-                        } catch (_: Throwable) {}
-                    }
-
-                    MusicWidgetProvider.updateWidgetState(
-                        this@MainActivity,
-                        title,
-                        artist,
-                        durationMs,
-                        positionMs,
-                        isPlaying,
-                        repeatMode,
-                        isShuffle,
-                        bitmap
-                    )
-                    result.success(true)
-                }
-                else -> result.notImplemented()
-            }
-        }
+        // Setup Home Screen Widget Method Channel via MusicWidgetProvider
+        MusicWidgetProvider.attachChannel(flutterEngine, this.applicationContext)
     }
 
     override fun onDestroy() {
-        if (MusicWidgetProvider.widgetChannel != null) {
-            MusicWidgetProvider.widgetChannel = null
-        }
+        try {
+            val engineId = try {
+                com.ryanheise.audioservice.AudioServicePlugin.getFlutterEngineId()
+            } catch (_: Throwable) {
+                "audio_service_engine"
+            }
+            val cachedEngine = io.flutter.embedding.engine.FlutterEngineCache.getInstance().get(engineId)
+            if (cachedEngine == null) {
+                MusicWidgetProvider.clearChannel()
+            }
+        } catch (_: Throwable) {}
         super.onDestroy()
     }
 

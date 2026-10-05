@@ -282,24 +282,24 @@ class AudioQueryPlugin(
                 )
 
                 cursor?.use {
-                    val idCol = it.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
-                    val titleCol = it.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
-                    val displayCol = it.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
-                    val artistCol = it.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
-                    val albumCol = it.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
-                    val albumIdCol = it.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
-                    val durationCol = it.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
-                    val sizeCol = it.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE)
-                    val dataCol = it.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA)
-                    val mimeCol = it.getColumnIndexOrThrow(MediaStore.Audio.Media.MIME_TYPE)
-                    val dateAddedCol = it.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
-                    val dateModifiedCol = it.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_MODIFIED)
+                    val idCol = it.getColumnIndex(MediaStore.Audio.Media._ID)
+                    val titleCol = it.getColumnIndex(MediaStore.Audio.Media.TITLE)
+                    val displayCol = it.getColumnIndex(MediaStore.Audio.Media.DISPLAY_NAME)
+                    val artistCol = it.getColumnIndex(MediaStore.Audio.Media.ARTIST)
+                    val albumCol = it.getColumnIndex(MediaStore.Audio.Media.ALBUM)
+                    val albumIdCol = it.getColumnIndex(MediaStore.Audio.Media.ALBUM_ID)
+                    val durationCol = it.getColumnIndex(MediaStore.Audio.Media.DURATION)
+                    val sizeCol = it.getColumnIndex(MediaStore.Audio.Media.SIZE)
+                    val dataCol = it.getColumnIndex(MediaStore.Audio.Media.DATA)
+                    val mimeCol = it.getColumnIndex(MediaStore.Audio.Media.MIME_TYPE)
+                    val dateAddedCol = it.getColumnIndex(MediaStore.Audio.Media.DATE_ADDED)
+                    val dateModifiedCol = it.getColumnIndex(MediaStore.Audio.Media.DATE_MODIFIED)
 
                     while (it.moveToNext()) {
-                        val id = it.getLong(idCol)
-                        val rawTitle = it.getString(titleCol)
-                        val displayName = it.getString(displayCol) ?: ""
-                        val path = it.getString(dataCol) ?: ""
+                        val id = if (idCol >= 0) it.getLong(idCol) else 0L
+                        val rawTitle = if (titleCol >= 0) it.getString(titleCol) else null
+                        val displayName = (if (displayCol >= 0) it.getString(displayCol) else null) ?: ""
+                        val path = (if (dataCol >= 0) it.getString(dataCol) else null) ?: ""
 
                         val title = if (!rawTitle.isNullOrBlank() && rawTitle != "<unknown>" && rawTitle != "Unknown Title") {
                             rawTitle
@@ -319,15 +319,15 @@ class AudioQueryPlugin(
                             "$title.mp3"
                         }
 
-                        val rawArtist = it.getString(artistCol)
+                        val rawArtist = if (artistCol >= 0) it.getString(artistCol) else null
                         val artist = if (rawArtist.isNullOrBlank() || rawArtist == "<unknown>") "Unknown Artist" else rawArtist
-                        val rawAlbum = it.getString(albumCol)
+                        val rawAlbum = if (albumCol >= 0) it.getString(albumCol) else null
                         val album = if (rawAlbum.isNullOrBlank() || rawAlbum == "<unknown>") "Unknown Album" else rawAlbum
-                        val albumId = it.getLong(albumIdCol)
-                        val duration = it.getLong(durationCol)
-                        val size = it.getLong(sizeCol)
+                        val albumId = if (albumIdCol >= 0) it.getLong(albumIdCol) else 0L
+                        val duration = if (durationCol >= 0) it.getLong(durationCol) else 0L
+                        val size = if (sizeCol >= 0) it.getLong(sizeCol) else 0L
 
-                        val rawMime = it.getString(mimeCol)
+                        val rawMime = if (mimeCol >= 0) it.getString(mimeCol) else null
                         val mimeType = if (!rawMime.isNullOrBlank()) {
                             rawMime
                         } else {
@@ -345,8 +345,8 @@ class AudioQueryPlugin(
                                 else -> "audio/*"
                             }
                         }
-                        val dateAdded = it.getLong(dateAddedCol)
-                        val dateModified = it.getLong(dateModifiedCol)
+                        val dateAdded = if (dateAddedCol >= 0) it.getLong(dateAddedCol) else 0L
+                        val dateModified = if (dateModifiedCol >= 0) it.getLong(dateModifiedCol) else 0L
 
                         val contentUri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id).toString()
                         val albumArtUri = "content://media/external/audio/albumart/$albumId"
@@ -537,10 +537,12 @@ class AudioQueryPlugin(
                 } catch (_: Exception) {}
 
                 // Try MediaMetadataRetriever
+                var retriever: android.media.MediaMetadataRetriever? = null
                 try {
-                    val retriever = android.media.MediaMetadataRetriever()
+                    retriever = android.media.MediaMetadataRetriever()
+                    val appContext = activity.applicationContext
                     if (uri.scheme == "content") {
-                        retriever.setDataSource(activity, uri)
+                        retriever.setDataSource(appContext, uri)
                     } else if (uri.path != null) {
                         retriever.setDataSource(uri.path)
                     }
@@ -557,8 +559,12 @@ class AudioQueryPlugin(
                         if (brInt > 0) bitrate = "$brInt kbps"
                     }
                     mimeType = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_MIMETYPE)
-                    retriever.release()
-                } catch (_: Exception) {}
+                } catch (_: Exception) {
+                } finally {
+                    try {
+                        retriever?.release()
+                    } catch (_: Throwable) {}
+                }
 
                 if (displayName.isNullOrBlank()) {
                     displayName = uri.lastPathSegment ?: "Audio Track"
