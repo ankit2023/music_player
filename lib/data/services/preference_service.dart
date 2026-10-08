@@ -121,6 +121,28 @@ class PreferenceService {
   }
 
   // -------------------------------------------------------------
+  // Last Played Song Persistence
+  // -------------------------------------------------------------
+
+  SongModel? getLastPlayedSong() {
+    final jsonStr = _prefs.getString('last_played_song_json');
+    if (jsonStr == null || jsonStr.isEmpty) return null;
+    try {
+      final map = jsonDecode(jsonStr) as Map<String, dynamic>;
+      return SongModel.fromJson(map);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> saveLastPlayedSong(SongModel song) async {
+    try {
+      final jsonStr = jsonEncode(song.toJson());
+      await _prefs.setString('last_played_song_json', jsonStr);
+    } catch (_) {}
+  }
+
+  // -------------------------------------------------------------
   // Playlists Persistence (Redundant SharedPreferences Backup)
   // -------------------------------------------------------------
 

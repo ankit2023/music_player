@@ -3,8 +3,10 @@ import 'dart:math';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
+import '../../core/utils/di_injector.dart';
 import '../../data/models/playlist_model.dart';
 import '../../data/models/song_model.dart';
+import '../../data/services/preference_service.dart';
 
 enum PlayerRepeatMode {
   off,
@@ -23,6 +25,7 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
   PlayerRepeatMode _repeatMode = PlayerRepeatMode.all;
   bool _isShuffle = false;
   bool _isHandlingCompletion = false;
+  int _loadSongRequestId = 0;
 
   final _currentSongSubject = StreamController<SongModel?>.broadcast();
   Stream<SongModel?> get currentSongStream => _currentSongSubject.stream;
@@ -40,6 +43,33 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
     _initStreams();
   }
 
+  /// Initialize saved song metadata for immediate display on cold start / home widget without starting playback
+  void restoreSavedSong(SongModel savedSong) {
+    if (_currentSong != null) return;
+    _currentSong = savedSong;
+    _originalQueue = [savedSong];
+    _activeQueue = [savedSong];
+    _currentIndex = 0;
+
+    final validArtUri = (savedSong.albumArtUri != null &&
+            savedSong.albumArtUri!.isNotEmpty &&
+            !savedSong.albumArtUri!.startsWith('content://media/external/audio/albumart'))
+        ? Uri.tryParse(savedSong.albumArtUri!)
+        : null;
+
+    final item = MediaItem(
+      id: savedSong.id,
+      album: savedSong.album,
+      title: savedSong.title,
+      artist: savedSong.artist,
+      duration: Duration(seconds: savedSong.durationInSeconds),
+      artUri: validArtUri,
+    );
+    mediaItem.add(item);
+    _notifySongAndQueue();
+    _broadcastState();
+  }
+
   SongModel? get currentSong => _currentSong;
   List<SongModel> get currentQueue => List.unmodifiable(_activeQueue);
   PlayerRepeatMode get currentRepeatMode => _repeatMode;
@@ -47,29 +77,47 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
   AudioPlayer get player => _player;
 
   void _initStreams() {
-    // 1. Listen to player state (playing, buffering, completed)
-    _player.playerStateStream.listen((playerState) {
-      _broadcastState();
+    // 1. Listen to player state (playing, buffering, completed) with error handling
+    _player.playerStateStream.listen(
+      (playerState) {
+        _broadcastState();
 
-      if (playerState.processingState == ProcessingState.completed) {
-        if (!_isHandlingCompletion) {
-          _isHandlingCompletion = true;
-          _handleSongCompletion().whenComplete(() {
-            _isHandlingCompletion = false;
-          });
+        if (playerState.processingState == ProcessingState.completed) {
+          if (!_isHandlingCompletion) {
+            _isHandlingCompletion = true;
+            _handleSongCompletion().whenComplete(() {
+              _isHandlingCompletion = false;
+            });
+          }
         }
-      }
-    });
+      },
+      onError: (error) {
+        debugPrint('playerStateStream error: $error');
+      },
+    );
 
-    // 2. Listen to duration changes
-    _player.durationStream.listen((duration) {
-      if (_currentSong != null && duration != null) {
-        final currentItem = mediaItem.value;
-        if (currentItem != null) {
-          mediaItem.add(currentItem.copyWith(duration: duration));
+    // 2. Listen to duration changes safely
+    _player.durationStream.listen(
+      (duration) {
+        if (_currentSong != null && duration != null) {
+          final currentItem = mediaItem.value;
+          if (currentItem != null) {
+            mediaItem.add(currentItem.copyWith(duration: duration));
+          }
         }
-      }
-    });
+      },
+      onError: (error) {
+        debugPrint('durationStream error: $error');
+      },
+    );
+
+    // 3. Listen to playback events for audio focus / underlying errors
+    _player.playbackEventStream.listen(
+      (_) {},
+      onError: (error) {
+        debugPrint('playbackEventStream error: $error');
+      },
+    );
   }
 
   void _broadcastState() {
@@ -192,6 +240,12 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
 
   /// Play a specific song, optionally setting or updating the active queue
   Future<void> playSong(SongModel song, {List<SongModel>? queue}) async {
+    try {
+      if (sl.isRegistered<PreferenceService>()) {
+        sl<PreferenceService>().saveLastPlayedSong(song);
+      }
+    } catch (_) {}
+
     if (queue != null && queue.isNotEmpty) {
       _originalQueue = List.from(queue);
       _rebuildActiveQueue(keepCurrentSong: song);
@@ -227,7 +281,9 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
 
     _originalQueue = List.from(playlist.songs);
     _isShuffle = shuffle;
-    _shuffleModeSubject.add(_isShuffle);
+    if (!_shuffleModeSubject.isClosed) {
+      _shuffleModeSubject.add(_isShuffle);
+    }
 
     if (shuffle) {
       _rebuildActiveQueue();
@@ -238,6 +294,12 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
     }
 
     _currentSong = _activeQueue[_currentIndex];
+    try {
+      if (_currentSong != null && sl.isRegistered<PreferenceService>()) {
+        sl<PreferenceService>().saveLastPlayedSong(_currentSong!);
+      }
+    } catch (_) {}
+
     _notifySongAndQueue();
     await _loadAndPlayCurrentSong();
   }
@@ -245,6 +307,7 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
   Future<void> _loadAndPlayCurrentSong() async {
     final song = _currentSong;
     if (song == null) return;
+    final requestId = ++_loadSongRequestId;
 
     // Update MediaItem for system notification & lock screen
     // Filter out invalid/inaccessible legacy albumart content URIs
@@ -270,18 +333,25 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
       } else if (song.path.isNotEmpty) {
         await _player.setFilePath(song.path);
       }
+      if (requestId != _loadSongRequestId) return;
+
       await _player.setLoopMode(
         _repeatMode == PlayerRepeatMode.one ? LoopMode.one : LoopMode.off,
       );
+      if (requestId != _loadSongRequestId) return;
+
       await _player.play();
     } catch (e) {
       debugPrint('Audio playback error: $e');
+      if (requestId != _loadSongRequestId) return;
       if (song.path.isNotEmpty) {
         try {
           await _player.setFilePath(song.path);
+          if (requestId != _loadSongRequestId) return;
           await _player.setLoopMode(
             _repeatMode == PlayerRepeatMode.one ? LoopMode.one : LoopMode.off,
           );
+          if (requestId != _loadSongRequestId) return;
           await _player.play();
         } catch (_) {}
       }
@@ -353,8 +423,12 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
   }
 
   void _notifySongAndQueue() {
-    _currentSongSubject.add(_currentSong);
-    _queueListSubject.add(List.unmodifiable(_activeQueue));
+    if (!_currentSongSubject.isClosed) {
+      _currentSongSubject.add(_currentSong);
+    }
+    if (!_queueListSubject.isClosed) {
+      _queueListSubject.add(List.unmodifiable(_activeQueue));
+    }
   }
 
   // ==========================================
@@ -362,66 +436,91 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
   // ==========================================
 
   @override
-  Future<void> play() => _player.play();
+  Future<void> play() async {
+    try {
+      if (_currentSong == null) return;
+      await _player.play();
+    } catch (e) {
+      debugPrint('AudioHandler play error: $e');
+    }
+  }
 
   @override
-  Future<void> pause() => _player.pause();
+  Future<void> pause() async {
+    try {
+      await _player.pause();
+    } catch (e) {
+      debugPrint('AudioHandler pause error: $e');
+    }
+  }
 
   @override
   Future<void> stop() async {
-    await _player.stop();
-    await super.stop();
+    try {
+      await _player.stop();
+      await super.stop();
+    } catch (e) {
+      debugPrint('AudioHandler stop error: $e');
+    }
   }
 
   @override
   Future<void> seek(Duration position) async {
-    await _player.seek(position);
-    _broadcastState();
+    try {
+      await _player.seek(position);
+      _broadcastState();
+    } catch (e) {
+      debugPrint('AudioHandler seek error: $e');
+    }
   }
 
   @override
   Future<void> skipToNext() async {
-    if (_activeQueue.isEmpty) return;
+    try {
+      if (_activeQueue.isEmpty) return;
 
-    if (_currentIndex < _activeQueue.length - 1) {
-      _currentIndex++;
-    } else {
-      if (_repeatMode == PlayerRepeatMode.all) {
+      if (_currentIndex < _activeQueue.length - 1) {
+        _currentIndex++;
+      } else {
         if (_isShuffle) _rebuildActiveQueue();
         _currentIndex = 0;
-      } else {
-        return; // At end and repeat not set to all
       }
-    }
 
-    _currentSong = _activeQueue[_currentIndex];
-    _notifySongAndQueue();
-    await _loadAndPlayCurrentSong();
+      _currentSong = _activeQueue[_currentIndex];
+      _notifySongAndQueue();
+      await _loadAndPlayCurrentSong();
+    } catch (e) {
+      debugPrint('AudioHandler skipToNext error: $e');
+    }
   }
 
   @override
   Future<void> skipToPrevious() async {
-    if (_activeQueue.isEmpty) return;
+    try {
+      if (_activeQueue.isEmpty) return;
 
-    if (_player.position.inSeconds > 3) {
-      await _player.seek(Duration.zero);
-      return;
+      if (_player.position.inSeconds > 3) {
+        await _player.seek(Duration.zero);
+        return;
+      }
+
+      if (_currentIndex > 0) {
+        _currentIndex--;
+      } else {
+        _currentIndex = _activeQueue.length - 1;
+      }
+
+      _currentSong = _activeQueue[_currentIndex];
+      _notifySongAndQueue();
+      await _loadAndPlayCurrentSong();
+    } catch (e) {
+      debugPrint('AudioHandler skipToPrevious error: $e');
     }
-
-    if (_currentIndex > 0) {
-      _currentIndex--;
-    } else {
-      _currentIndex = _activeQueue.length - 1;
-    }
-
-    _currentSong = _activeQueue[_currentIndex];
-    _notifySongAndQueue();
-    await _loadAndPlayCurrentSong();
   }
 
   @override
   Future<void> setRepeatMode(AudioServiceRepeatMode repeatMode) async {
-    toggleRepeat();
+    await toggleRepeat();
   }
 
   @override
@@ -432,7 +531,7 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
   @override
   Future<dynamic> customAction(String name, [Map<String, dynamic>? extras]) async {
     if (name == 'toggleRepeat') {
-      toggleRepeat();
+      await toggleRepeat();
       return true;
     } else if (name == 'toggleShuffle') {
       toggleShuffle();
@@ -459,33 +558,56 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
         _repeatMode == PlayerRepeatMode.one ? LoopMode.one : LoopMode.off,
       );
     } catch (_) {}
-    _repeatModeSubject.add(_repeatMode);
+    if (!_repeatModeSubject.isClosed) {
+      _repeatModeSubject.add(_repeatMode);
+    }
     _broadcastState();
   }
 
   /// Direct helper to toggle shuffle
   void toggleShuffle() {
     _isShuffle = !_isShuffle;
-    _shuffleModeSubject.add(_isShuffle);
+    if (!_shuffleModeSubject.isClosed) {
+      _shuffleModeSubject.add(_isShuffle);
+    }
     _rebuildActiveQueue(keepCurrentSong: _currentSong);
-    _queueListSubject.add(List.unmodifiable(_activeQueue));
+    if (!_queueListSubject.isClosed) {
+      _queueListSubject.add(List.unmodifiable(_activeQueue));
+    }
     _broadcastState();
   }
 
   /// Direct helper to toggle play / pause
   Future<void> togglePlayPause() async {
-    if (_player.playing) {
-      await pause();
-    } else {
-      await play();
+    try {
+      if (_player.processingState == ProcessingState.completed) {
+        await _player.seek(Duration.zero);
+        await _player.play();
+      } else if (_player.playing) {
+        await pause();
+      } else {
+        if (_currentSong == null) {
+          // If no song loaded yet, play first available
+          return;
+        }
+        if (_player.processingState == ProcessingState.idle) {
+          await _loadAndPlayCurrentSong();
+        } else {
+          await play();
+        }
+      }
+    } catch (e) {
+      debugPrint('AudioHandler togglePlayPause error: $e');
     }
   }
 
   Future<void> dispose() async {
-    await _player.dispose();
-    await _currentSongSubject.close();
-    await _repeatModeSubject.close();
-    await _shuffleModeSubject.close();
-    await _queueListSubject.close();
+    try {
+      await _player.dispose();
+      await _currentSongSubject.close();
+      await _repeatModeSubject.close();
+      await _shuffleModeSubject.close();
+      await _queueListSubject.close();
+    } catch (_) {}
   }
 }
