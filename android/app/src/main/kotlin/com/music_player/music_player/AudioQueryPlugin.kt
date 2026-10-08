@@ -40,8 +40,27 @@ class AudioQueryPlugin(
         channel.setMethodCallHandler(this)
     }
 
+    fun safeRunOnUiThread(action: () -> Unit) {
+        if (!activity.isFinishing && !activity.isDestroyed) {
+            activity.runOnUiThread {
+                if (!activity.isFinishing && !activity.isDestroyed) {
+                    try {
+                        action()
+                    } catch (_: Throwable) {}
+                }
+            }
+        }
+    }
+
+    fun dispose() {
+        channel.setMethodCallHandler(null)
+        try {
+            executor.shutdownNow()
+        } catch (_: Throwable) {}
+    }
+
     fun handleIncomingAudioUri(uri: String) {
-        activity.runOnUiThread {
+        safeRunOnUiThread {
             channel.invokeMethod("onAudioFileOpened", uri)
         }
     }
@@ -371,11 +390,11 @@ class AudioQueryPlugin(
                     }
                 }
 
-                activity.runOnUiThread {
+                safeRunOnUiThread {
                     result.success(audioList)
                 }
             } catch (e: SecurityException) {
-                activity.runOnUiThread {
+                safeRunOnUiThread {
                     result.error(
                         "ERR_PERMISSION_DENIED",
                         "Security exception while accessing MediaStore: ${e.localizedMessage}. Please grant audio storage permissions.",
@@ -383,7 +402,7 @@ class AudioQueryPlugin(
                     )
                 }
             } catch (e: Exception) {
-                activity.runOnUiThread {
+                safeRunOnUiThread {
                     result.error(
                         "ERR_QUERY_FAILED",
                         "Failed to query device audio files: ${e.localizedMessage}",
@@ -484,16 +503,16 @@ class AudioQueryPlugin(
                     val stream = ByteArrayOutputStream()
                     finalBitmap.compress(Bitmap.CompressFormat.JPEG, 80, stream)
                     val byteArray = stream.toByteArray()
-                    activity.runOnUiThread {
+                    safeRunOnUiThread {
                         result.success(byteArray)
                     }
                 } else {
-                    activity.runOnUiThread {
+                    safeRunOnUiThread {
                         result.success(null)
                     }
                 }
             } catch (t: Throwable) {
-                activity.runOnUiThread {
+                safeRunOnUiThread {
                     result.success(null)
                 }
             }
@@ -595,11 +614,11 @@ class AudioQueryPlugin(
                 map["mimeType"] = finalMime
                 map["bitrate"] = bitrate
 
-                activity.runOnUiThread {
+                safeRunOnUiThread {
                     result.success(map)
                 }
             } catch (e: Exception) {
-                activity.runOnUiThread {
+                safeRunOnUiThread {
                     result.error("ERR_RESOLVE", "Failed to resolve audio uri: ${e.message}", null)
                 }
             }

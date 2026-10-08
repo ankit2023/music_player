@@ -32,8 +32,8 @@ abstract final class DiInjector {
         androidNotificationChannelName: 'Music Playback',
         androidNotificationChannelDescription:
             'Active background and foreground audio playback',
-        androidNotificationOngoing: true,
-        androidStopForegroundOnPause: true,
+        androidNotificationOngoing: false,
+        androidStopForegroundOnPause: false,
         androidNotificationIcon: 'drawable/ic_stat_music',
         androidShowNotificationBadge: true,
         androidNotificationClickStartsActivity: true,
@@ -41,13 +41,19 @@ abstract final class DiInjector {
     );
     sl.registerSingleton<AudioPlayerHandler>(audioHandler);
 
+    final preferenceService = PreferenceService(sharedPreferences);
+    sl.registerSingleton<PreferenceService>(preferenceService);
+
+    // Restore last played song so mini-player and home widget show preview immediately
+    final lastPlayedSong = preferenceService.getLastPlayedSong();
+    if (lastPlayedSong != null) {
+      audioHandler.restoreSavedSong(lastPlayedSong);
+    }
+
     final adService = AdService();
     await adService.init();
     sl.registerSingleton<AdService>(adService);
 
-    sl.registerLazySingleton<PreferenceService>(
-      () => PreferenceService(sl<SharedPreferences>()),
-    );
     sl.registerLazySingleton<AudioQueryChannel>(
       () => const AudioQueryChannel(),
     );

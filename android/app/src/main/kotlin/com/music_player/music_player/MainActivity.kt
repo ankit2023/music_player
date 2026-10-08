@@ -1,8 +1,6 @@
 package com.music_player.music_player
 
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.os.Bundle
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -34,6 +32,15 @@ class MainActivity : AudioServiceActivity() {
                 }
             }
         }
+
+        val widgetAction = intent?.getStringExtra("widget_action")
+        if (!widgetAction.isNullOrEmpty()) {
+            intent.removeExtra("widget_action")
+            MusicWidgetProvider.pendingWidgetAction = widgetAction
+            MusicWidgetProvider.getActiveWidgetChannel(this)?.let { channel ->
+                channel.invokeMethod("onWidgetAction", mapOf("action" to widgetAction))
+            }
+        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -45,10 +52,21 @@ class MainActivity : AudioServiceActivity() {
         audioQueryPlugin = AudioQueryPlugin(this, channel, initialAudioUri)
 
         // Setup Home Screen Widget Method Channel via MusicWidgetProvider
-        MusicWidgetProvider.attachChannel(flutterEngine, this.applicationContext)
+        val widgetChannel = MusicWidgetProvider.attachChannel(flutterEngine, this.applicationContext)
+
+        // If there was a pending widget action queued before engine attach, deliver it
+        MusicWidgetProvider.pendingWidgetAction?.let { action ->
+            MusicWidgetProvider.pendingWidgetAction = null
+            widgetChannel.invokeMethod("onWidgetAction", mapOf("action" to action))
+        }
     }
 
     override fun onDestroy() {
+        try {
+            audioQueryPlugin?.dispose()
+            audioQueryPlugin = null
+        } catch (_: Throwable) {}
+
         try {
             val engineId = try {
                 com.ryanheise.audioservice.AudioServicePlugin.getFlutterEngineId()
