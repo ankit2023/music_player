@@ -1,7 +1,7 @@
 name: music_player
 description: "Introducing Music Player! Access local songs and enjoy seamless playback."
 publish_to: 'none'
-version: 2.2.2+13
+version: 2.2.3+14
 
 environment:
   sdk: ^3.13.3

@@ -7,9 +7,24 @@ import '../services/ad_service.dart';
 import '../utils/di_injector.dart';
 
 class BannerAdWidget extends StatefulWidget {
-  const BannerAdWidget({super.key, this.adSize = AdSize.banner, this.margin});
+  const BannerAdWidget({
+    super.key,
+    this.placementId,
+    this.adSize = AdSize.banner,
+    this.fallbackSize,
+    this.margin,
+  });
 
+  /// Unique placement identifier (e.g., 'song_details', 'main_bottom', 'playlist_songs')
+  /// Used for intelligent preloading, caching, and request pacing.
+  final String? placementId;
+
+  /// Primary desired ad size (e.g., AdSize.largeBanner or AdSize.banner)
   final AdSize adSize;
+
+  /// Optional fallback size if primary size has low fill (e.g. AdSize.banner if largeBanner fails)
+  final AdSize? fallbackSize;
+
   final EdgeInsets? margin;
 
   @override
@@ -19,90 +34,99 @@ class BannerAdWidget extends StatefulWidget {
 class _BannerAdWidgetState extends State<BannerAdWidget> {
   late final AdService _adService;
   BannerAd? _bannerAd;
+  AdSize? _actualSize;
   bool _isLoaded = false;
-  Timer? _retryTimer;
-  Orientation? _lastOrientation;
   bool _isLoading = false;
+  Orientation? _lastOrientation;
+
+  String get _placement => widget.placementId ?? 'default_banner';
 
   @override
   void initState() {
     super.initState();
     _adService = sl<AdService>();
+    _acquireAd();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final orientation = MediaQuery.of(context).orientation;
-    if (_lastOrientation != orientation) {
+    if (_lastOrientation != null && _lastOrientation != orientation) {
       _lastOrientation = orientation;
-      _loadBannerAd();
+      // Orientation actually flipped while on screen: reload
+      _reloadAd();
+    } else {
+      _lastOrientation ??= orientation;
     }
   }
 
-  Future<void> _loadBannerAd() async {
+  Future<void> _acquireAd() async {
     if (!mounted || _isLoading) return;
     _isLoading = true;
 
+    try {
+      final preloaded = await _adService.acquireBanner(
+        placementId: _placement,
+        size: widget.adSize,
+        fallbackSize: widget.fallbackSize,
+      );
+
+      if (!mounted) {
+        // Widget unmounted while ad was loading
+        preloaded?.ad.dispose();
+        _adService.onBannerDisposed(
+          _placement,
+          size: widget.adSize,
+          fallbackSize: widget.fallbackSize,
+        );
+        return;
+      }
+
+      if (preloaded != null) {
+        setState(() {
+          _bannerAd = preloaded.ad;
+          _actualSize = preloaded.size;
+          _isLoaded = true;
+          _isLoading = false;
+        });
+      } else {
+        setState(() {
+          _isLoaded = false;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('[BannerAdWidget] Error acquiring banner for $_placement: $e');
+      if (mounted) {
+        setState(() {
+          _isLoaded = false;
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _reloadAd() async {
     await _bannerAd?.dispose();
-
-    final adUnitId = AdService.bannerAdUnitId;
-    final ad = _adService.createBannerAd(
-      size: widget.adSize,
-      onAdLoaded: (banner) {
-        debugPrint(
-          '[BannerAdWidget] BannerAd loaded successfully ($adUnitId, size: ${banner.size.width}x${banner.size.height})',
-        );
-        if (mounted) {
-          setState(() {
-            _bannerAd = banner;
-            _isLoaded = true;
-            _isLoading = false;
-          });
-        }
-      },
-      onAdFailedToLoad: (banner, error) {
-        debugPrint(
-          '[BannerAdWidget] Failed to load banner ad ($adUnitId): ${error.message} (code: ${error.code})',
-        );
-        if (error.code == 3) {
-          debugPrint('''
-[BannerAdWidget] Hint: Code 3 = NO_FILL. Often caused by: 
-  (1) Ad unit created within last 24-48h, 
-  (2) App not linked to Google Play Store in AdMob Console, 
-  (3) High eCPM floor, or 
-  (4) Testing without test device configuration.
-''');
-        }
-        banner.dispose();
-        if (mounted) {
-          setState(() {
-            _bannerAd = null;
-            _isLoaded = false;
-            _isLoading = false;
-          });
-
-          // Prevent infinite rapid retry loop: wait 30 seconds before retrying
-          _retryTimer?.cancel();
-          _retryTimer = Timer(const Duration(seconds: 30), () {
-            if (mounted) {
-              _loadBannerAd();
-            }
-          });
-        }
-      },
-    );
-
-    _bannerAd = ad;
-    await ad.load();
+    _bannerAd = null;
+    if (mounted) {
+      setState(() {
+        _isLoaded = false;
+      });
+    }
+    await _acquireAd();
   }
 
   @override
   void dispose() {
-    _retryTimer?.cancel();
-    _retryTimer = null;
     _bannerAd?.dispose();
     _bannerAd = null;
+    _adService.onBannerDisposed(
+      _placement,
+      size: widget.adSize,
+      fallbackSize: widget.fallbackSize,
+    );
     super.dispose();
   }
 
@@ -112,14 +136,15 @@ class _BannerAdWidgetState extends State<BannerAdWidget> {
       return const SizedBox.shrink();
     }
 
+    final displaySize = _actualSize ?? widget.adSize;
     return Container(
       margin: widget.margin,
       alignment: Alignment.center,
       width: double.infinity,
-      height: _bannerAd!.size.height.toDouble(),
+      height: displaySize.height.toDouble(),
       child: SizedBox(
-        width: _bannerAd!.size.width.toDouble(),
-        height: _bannerAd!.size.height.toDouble(),
+        width: displaySize.width.toDouble(),
+        height: displaySize.height.toDouble(),
         child: AdWidget(ad: _bannerAd!),
       ),
     );

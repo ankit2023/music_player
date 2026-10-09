@@ -299,7 +299,11 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
                     ),
                   ),
                   Gap(16.h),
-                  const BannerAdWidget(adSize: AdSize.largeBanner),
+                  const BannerAdWidget(
+                    placementId: 'song_details',
+                    adSize: AdSize.largeBanner,
+                    fallbackSize: AdSize.banner,
+                  ),
                   Gap(16.h),
                   SongProgressBar(
                     audioHandler: _audioHandler,

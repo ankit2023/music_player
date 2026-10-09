@@ -267,7 +267,8 @@ class _PermissionScreenState extends State<PermissionScreen>
           ),
         ),
       ),
-      bottomNavigationBar: const SafeArea(top: false, child: BannerAdWidget()),
+      bottomNavigationBar:
+          const SafeArea(top: false, child: BannerAdWidget(placementId: 'permission')),
     );
   }
 }

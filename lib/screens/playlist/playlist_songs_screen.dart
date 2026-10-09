@@ -281,7 +281,7 @@ class _PlaylistSongsScreenState extends State<PlaylistSongsScreen> {
           ),
           bottomNavigationBar: const SafeArea(
             top: false,
-            child: BannerAdWidget(),
+            child: BannerAdWidget(placementId: 'playlist_songs'),
           ),
         );
       },

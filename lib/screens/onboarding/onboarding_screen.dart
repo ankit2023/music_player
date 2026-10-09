@@ -105,7 +105,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ),
       bottomNavigationBar: const SafeArea(
         top: false,
-        child: BannerAdWidget(),
+        child: BannerAdWidget(placementId: 'onboarding'),
       ),
     );
   }

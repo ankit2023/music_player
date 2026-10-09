@@ -29,7 +29,7 @@ class MainWrapper extends StatelessWidget {
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const BannerAdWidget(),
+          const BannerAdWidget(placementId: 'main_bottom'),
           AppBottomNavBar(
             currentIndex: navigationShell.currentIndex,
             onTap: _onTap,
