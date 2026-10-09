@@ -36,3 +36,6 @@
 -keepclassmembers class **.R$* {
     public static <fields>;
 }
+
+# App Native Code & AppWidgetProvider
+-keep class com.music_player.music_player.** { *; }

@@ -42,8 +42,12 @@ class GoRouterRefreshStream extends ChangeNotifier {
 }
 
 abstract final class AppRouter {
+  static final RouteObserver<ModalRoute<void>> routeObserver =
+      RouteObserver<ModalRoute<void>>();
+
   static final GoRouter router = GoRouter(
     navigatorKey: _rootNavigatorKey,
+    observers: [routeObserver],
     initialLocation: AppRoute.home.path,
     refreshListenable: GoRouterRefreshStream(sl<AudioLibraryCubit>().stream),
     redirect: (BuildContext context, GoRouterState state) async {

@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
-import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import '../../config/routes/app_routes.dart';
 import '../../config/theme/app_colors.dart';
@@ -299,11 +298,7 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
                     ),
                   ),
                   Gap(16.h),
-                  const BannerAdWidget(
-                    placementId: 'song_details',
-                    adSize: AdSize.largeBanner,
-                    fallbackSize: AdSize.banner,
-                  ),
+                  const BannerAdWidget(placementId: 'song_details'),
                   Gap(16.h),
                   SongProgressBar(
                     audioHandler: _audioHandler,

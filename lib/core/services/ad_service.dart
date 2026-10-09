@@ -22,18 +22,23 @@ class AdService with WidgetsBindingObserver {
   static const String appId = AdConfig.appId;
   static const String prodAppOpenAdUnitId = AdConfig.prodAppOpenAdUnitId;
   static const String prodBannerAdUnitId = AdConfig.prodBannerAdUnitId;
+  static const String prodSongDetailsBannerAdUnitId =
+      AdConfig.prodSongDetailsBannerAdUnitId;
 
   static const String testAppOpenAdUnitId = AdConfig.testAppOpenAdUnitId;
   static const String testBannerAdUnitId = AdConfig.testBannerAdUnitId;
 
   static String get appOpenAdUnitId => AdConfig.appOpenAdUnitId;
   static String get bannerAdUnitId => AdConfig.bannerAdUnitId;
+  static String get songDetailsBannerAdUnitId =>
+      AdConfig.songDetailsBannerAdUnitId;
 
   // ---------------------------------------------------------------------------
   // Internal State & Managers
   // ---------------------------------------------------------------------------
   bool _isInitialized = false;
   late final AppOpenAdManager _appOpenAdManager;
+  DateTime? _backgroundTimestamp;
 
   // ---------------------------------------------------------------------------
   // Public State Getters
@@ -79,7 +84,8 @@ class AdService with WidgetsBindingObserver {
   /// Shows immediately if cached, or awaits the in-flight load up to [timeout]
   /// so that on app launch or open, the ad is displayed as soon as it arrives!
   Future<bool> showAppOpenAd({
-    Duration timeout = const Duration(seconds: 4),
+    bool isAppLaunch = false,
+    Duration timeout = const Duration(seconds: 8),
     VoidCallback? onAdDismissed,
   }) async {
     if (!_isInitialized) {
@@ -87,21 +93,68 @@ class AdService with WidgetsBindingObserver {
       return false;
     }
     return _appOpenAdManager.showAd(
+      isAppLaunch: isAppLaunch,
       timeout: timeout,
       onAdDismissed: onAdDismissed,
     );
   }
 
   // ---------------------------------------------------------------------------
-  // Lifecycle Management (Show App Open Ad whenever app is opened/resumed)
+  // Lifecycle Management (App Open Ad on Resume with 30-minute threshold)
   // ---------------------------------------------------------------------------
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
+    // If an App Open ad is currently displaying full-screen, ignore transitions
+    // caused by the ad overlay itself.
+    if (isShowingAppOpenAd) return;
+
+    switch (state) {
+      case AppLifecycleState.paused:
+      case AppLifecycleState.hidden:
+        // App is minimized or transitioned into the background.
+        _backgroundTimestamp ??= DateTime.now();
+        debugPrint(
+          '[AdService] App moved to background at: $_backgroundTimestamp',
+        );
+        break;
+
+      case AppLifecycleState.resumed:
+        _handleAppResume();
+        break;
+
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.detached:
+        break;
+    }
+  }
+
+  void _handleAppResume() {
+    if (_backgroundTimestamp != null) {
+      final elapsed = DateTime.now().difference(_backgroundTimestamp!);
+      _backgroundTimestamp = null;
+
       debugPrint(
-        '[AdService] App resumed from background. Showing App Open ad...',
+        '[AdService] App resumed. Minimized duration: '
+        '${elapsed.inMinutes}m ${elapsed.inSeconds % 60}s '
+        '(Required threshold: ${AdConfig.appOpenBackgroundThreshold.inMinutes}m)',
       );
-      showAppOpenAd();
+
+      if (elapsed >= AdConfig.appOpenBackgroundThreshold) {
+        debugPrint(
+          '[AdService] Minimized duration >= 30 min. Showing App Open ad...',
+        );
+        showAppOpenAd();
+      } else {
+        debugPrint(
+          '[AdService] Minimized duration < 30 min (${elapsed.inMinutes}m < 30m). '
+          'App Open ad suppressed for optimal user experience.',
+        );
+        // Preload next ad in background so it's ready when the threshold is met
+        preloadAppOpenAd();
+      }
+    } else {
+      // Cold start resume or initial launch
+      preloadAppOpenAd();
     }
   }
 

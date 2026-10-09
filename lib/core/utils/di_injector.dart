@@ -14,6 +14,7 @@ import '../../logic/theme/theme_cubit.dart';
 
 import '../services/ad_service.dart';
 import '../services/home_widget_service.dart';
+import '../widgets/banner_ad_widget.dart';
 
 final GetIt sl = GetIt.instance;
 
@@ -53,6 +54,7 @@ abstract final class DiInjector {
     final adService = AdService();
     await adService.init();
     sl.registerSingleton<AdService>(adService);
+    BannerAdWidget.preloadSongDetailsAd();
 
     sl.registerLazySingleton<AudioQueryChannel>(
       () => const AudioQueryChannel(),

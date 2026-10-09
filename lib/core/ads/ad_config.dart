@@ -23,6 +23,8 @@ class AdConfig {
       'ca-app-pub-6431086869827222/3120482694';
   static const String prodBannerAdUnitId =
       'ca-app-pub-6431086869827222/9317349676';
+  static const String prodSongDetailsBannerAdUnitId =
+      'ca-app-pub-6431086869827222/8874839428';
 
   // ---------------------------------------------------------------------------
   // Official Google AdMob Test Ad Unit IDs (Android)
@@ -41,6 +43,9 @@ class AdConfig {
   static String get bannerAdUnitId =>
       isDebug ? testBannerAdUnitId : prodBannerAdUnitId;
 
+  static String get songDetailsBannerAdUnitId =>
+      isDebug ? testBannerAdUnitId : prodSongDetailsBannerAdUnitId;
+
   // ---------------------------------------------------------------------------
   // Policy & Timing Configurations
   // ---------------------------------------------------------------------------
@@ -49,4 +54,9 @@ class AdConfig {
 
   /// Cooldown between consecutive App Open ads.
   static const Duration appOpenCooldown = Duration(seconds: 5);
+
+  /// Minimum duration the app must have been minimized in the background (30 minutes)
+  /// before another App Open ad is permitted upon resuming.
+  /// Prevents annoying users who switch apps or minimize briefly, ensuring UX and AdMob compliance.
+  static const Duration appOpenBackgroundThreshold = Duration(minutes: 30);
 }

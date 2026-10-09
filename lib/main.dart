@@ -36,7 +36,7 @@ class _MyAppState extends State<MyApp> {
     super.initState();
     _initExternalAudioIntentHandler();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      sl<AdService>().showAppOpenAd();
+      sl<AdService>().showAppOpenAd(isAppLaunch: true);
     });
   }
 

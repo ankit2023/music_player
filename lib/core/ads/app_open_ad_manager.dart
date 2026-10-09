@@ -26,6 +26,7 @@ class AppOpenAdManager {
   DateTime? _lastDismissedTime;
   bool _isLoading = false;
   bool _isShowingAd = false;
+  bool _showWhenLoaded = false;
   Completer<bool>? _loadCompleter;
 
   bool get isLoading => _isLoading;
@@ -81,6 +82,13 @@ class AppOpenAdManager {
             if (_loadCompleter != null && !_loadCompleter!.isCompleted) {
               _loadCompleter!.complete(true);
             }
+            if (_showWhenLoaded && !_isShowingAd) {
+              debugPrint(
+                '[AppOpenAdManager] Ad finished loading during app launch. Displaying immediately...',
+              );
+              _showWhenLoaded = false;
+              _displayCurrentAd();
+            }
           },
           onAdFailedToLoad: (LoadAdError error) {
             debugPrint(
@@ -112,7 +120,8 @@ class AppOpenAdManager {
   /// If an ad is currently loading on app launch/open, it awaits the load (up to [timeout])
   /// and shows the ad the instant it is ready!
   Future<bool> showAd({
-    Duration timeout = const Duration(seconds: 4),
+    bool isAppLaunch = false,
+    Duration timeout = const Duration(seconds: 8),
     VoidCallback? onAdDismissed,
   }) async {
     if (_isShowingAd) {
@@ -121,8 +130,9 @@ class AppOpenAdManager {
       return false;
     }
 
-    // Cooldown check between immediate consecutive shows
-    if (_lastDismissedTime != null &&
+    // Cooldown check between immediate consecutive shows (skipped on app launch)
+    if (!isAppLaunch &&
+        _lastDismissedTime != null &&
         DateTime.now().difference(_lastDismissedTime!) <
             AdConfig.appOpenCooldown) {
       debugPrint('[AppOpenAdManager] App Open ad cooldown active.');
@@ -132,12 +142,18 @@ class AppOpenAdManager {
 
     // 1. If ad is available now, show it immediately!
     if (isAdAvailable) {
+      _showWhenLoaded = false;
       return _displayCurrentAd(onAdDismissed: onAdDismissed);
     }
 
-    // 2. If not available yet, initiate/await load up to timeout
+    // 2. If app is opening from cold launch, mark _showWhenLoaded so that
+    // as soon as AdMob finishes loading, the ad is displayed automatically!
+    if (isAppLaunch) {
+      _showWhenLoaded = true;
+    }
+
     debugPrint(
-      '[AppOpenAdManager] Ad not cached yet. Awaiting load (up to ${timeout.inSeconds}s)...',
+      '[AppOpenAdManager] Ad not cached yet. Awaiting load (up to ${timeout.inSeconds}s, isAppLaunch: $isAppLaunch)...',
     );
     loadAd();
 
@@ -146,12 +162,14 @@ class AppOpenAdManager {
           .timeout(timeout, onTimeout: () => false);
 
       if (success && isAdAvailable && !_isShowingAd) {
+        _showWhenLoaded = false;
         return _displayCurrentAd(onAdDismissed: onAdDismissed);
       }
     } catch (e) {
       debugPrint('[AppOpenAdManager] Error or timeout waiting for ad: $e');
     }
 
+    _showWhenLoaded = false;
     onAdDismissed?.call();
     return false;
   }
