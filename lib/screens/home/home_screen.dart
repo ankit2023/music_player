@@ -7,7 +7,6 @@ import '../../config/routes/app_routes.dart';
 import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
 import '../../core/enums/filter_type.dart';
-import '../../core/services/ad_service.dart';
 import '../../core/utils/di_injector.dart';
 import '../../core/widgets/shimmer_card.dart';
 import '../../core/widgets/song_tile.dart';
@@ -36,9 +35,6 @@ class _HomeScreenState extends State<HomeScreen> {
     if (cubit.state.status == AudioLibraryStatus.initial) {
       cubit.loadLibrary();
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      sl<AdService>().showAppOpenAd();
-    });
   }
 
   @override

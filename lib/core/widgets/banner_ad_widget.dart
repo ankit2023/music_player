@@ -1,11 +1,13 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
-import '../services/ad_service.dart';
-import '../utils/di_injector.dart';
+import '../ads/ad_config.dart';
 
+/// A lightweight, policy-compliant Banner Ad Widget.
+///
+/// Uses the exact requested ad size (defaults to standard [AdSize.banner] at 50dp height,
+/// or [AdSize.largeBanner] at 100dp height on Song Details).
+/// Takes strictly the required height with zero extra padding or wasted vertical space.
 class BannerAdWidget extends StatefulWidget {
   const BannerAdWidget({
     super.key,
@@ -15,16 +17,16 @@ class BannerAdWidget extends StatefulWidget {
     this.margin,
   });
 
-  /// Unique placement identifier (e.g., 'song_details', 'main_bottom', 'playlist_songs')
-  /// Used for intelligent preloading, caching, and request pacing.
+  /// Identifier for logging and diagnostics (e.g. 'main_bottom', 'song_details').
   final String? placementId;
 
-  /// Primary desired ad size (e.g., AdSize.largeBanner or AdSize.banner)
+  /// Requested banner ad size. Defaults to standard [AdSize.banner] (320x50).
   final AdSize adSize;
 
-  /// Optional fallback size if primary size has low fill (e.g. AdSize.banner if largeBanner fails)
+  /// Optional fallback size if primary size fails.
   final AdSize? fallbackSize;
 
+  /// Optional margin around the banner container.
   final EdgeInsets? margin;
 
   @override
@@ -32,82 +34,24 @@ class BannerAdWidget extends StatefulWidget {
 }
 
 class _BannerAdWidgetState extends State<BannerAdWidget> {
-  late final AdService _adService;
   BannerAd? _bannerAd;
-  AdSize? _actualSize;
   bool _isLoaded = false;
-  bool _isLoading = false;
-  Orientation? _lastOrientation;
+  bool _hasRequested = false;
 
   String get _placement => widget.placementId ?? 'default_banner';
 
   @override
-  void initState() {
-    super.initState();
-    _adService = sl<AdService>();
-    _acquireAd();
-  }
-
-  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final orientation = MediaQuery.of(context).orientation;
-    if (_lastOrientation != null && _lastOrientation != orientation) {
-      _lastOrientation = orientation;
-      // Orientation actually flipped while on screen: reload
-      _reloadAd();
-    } else {
-      _lastOrientation ??= orientation;
+    if (!_hasRequested) {
+      _loadBanner();
     }
   }
 
-  Future<void> _acquireAd() async {
-    if (!mounted || _isLoading) return;
-    _isLoading = true;
+  Future<void> _loadBanner() async {
+    _hasRequested = true;
 
-    try {
-      final preloaded = await _adService.acquireBanner(
-        placementId: _placement,
-        size: widget.adSize,
-        fallbackSize: widget.fallbackSize,
-      );
-
-      if (!mounted) {
-        // Widget unmounted while ad was loading
-        preloaded?.ad.dispose();
-        _adService.onBannerDisposed(
-          _placement,
-          size: widget.adSize,
-          fallbackSize: widget.fallbackSize,
-        );
-        return;
-      }
-
-      if (preloaded != null) {
-        setState(() {
-          _bannerAd = preloaded.ad;
-          _actualSize = preloaded.size;
-          _isLoaded = true;
-          _isLoading = false;
-        });
-      } else {
-        setState(() {
-          _isLoaded = false;
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      debugPrint('[BannerAdWidget] Error acquiring banner for $_placement: $e');
-      if (mounted) {
-        setState(() {
-          _isLoaded = false;
-          _isLoading = false;
-        });
-      }
-    }
-  }
-
-  Future<void> _reloadAd() async {
+    // Clean up any existing ad before requesting a new one
     await _bannerAd?.dispose();
     _bannerAd = null;
     if (mounted) {
@@ -115,18 +59,52 @@ class _BannerAdWidgetState extends State<BannerAdWidget> {
         _isLoaded = false;
       });
     }
-    await _acquireAd();
+
+    final targetSize = widget.adSize;
+
+    final ad = BannerAd(
+      adUnitId: AdConfig.bannerAdUnitId,
+      size: targetSize,
+      request: const AdRequest(),
+      listener: BannerAdListener(
+        onAdLoaded: (loadedAd) {
+          if (!mounted) {
+            loadedAd.dispose();
+            return;
+          }
+          debugPrint(
+            '[BannerAdWidget] Banner loaded successfully for "$_placement" '
+            '(${targetSize.width}x${targetSize.height})',
+          );
+          setState(() {
+            _bannerAd = loadedAd as BannerAd;
+            _isLoaded = true;
+          });
+        },
+        onAdFailedToLoad: (failedAd, error) {
+          debugPrint(
+            '[BannerAdWidget] Banner failed to load for "$_placement": '
+            '${error.message} (code: ${error.code})',
+          );
+          failedAd.dispose();
+          if (mounted) {
+            setState(() {
+              _bannerAd = null;
+              _isLoaded = false;
+            });
+          }
+        },
+      ),
+    );
+
+    _bannerAd = ad;
+    await ad.load();
   }
 
   @override
   void dispose() {
     _bannerAd?.dispose();
     _bannerAd = null;
-    _adService.onBannerDisposed(
-      _placement,
-      size: widget.adSize,
-      fallbackSize: widget.fallbackSize,
-    );
     super.dispose();
   }
 
@@ -136,15 +114,17 @@ class _BannerAdWidgetState extends State<BannerAdWidget> {
       return const SizedBox.shrink();
     }
 
-    final displaySize = _actualSize ?? widget.adSize;
+    final double bannerHeight = widget.adSize.height.toDouble();
+    final double bannerWidth = widget.adSize.width.toDouble();
+
     return Container(
       margin: widget.margin,
       alignment: Alignment.center,
       width: double.infinity,
-      height: displaySize.height.toDouble(),
+      height: bannerHeight,
       child: SizedBox(
-        width: displaySize.width.toDouble(),
-        height: displaySize.height.toDouble(),
+        width: bannerWidth,
+        height: bannerHeight,
         child: AdWidget(ad: _bannerAd!),
       ),
     );
