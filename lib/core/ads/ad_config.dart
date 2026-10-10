@@ -24,7 +24,7 @@ class AdConfig {
   static const String prodBannerAdUnitId =
       'ca-app-pub-6431086869827222/9317349676';
   static const String prodSongDetailsBannerAdUnitId =
-      'ca-app-pub-6431086869827222/8874839428';
+      'ca-app-pub-6431086869827222/8279324506';
 
   // ---------------------------------------------------------------------------
   // Official Google AdMob Test Ad Unit IDs (Android)

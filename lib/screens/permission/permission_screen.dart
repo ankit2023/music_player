@@ -6,6 +6,7 @@ import 'package:gap/gap.dart';
 import '../../config/routes/app_routes.dart';
 import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
+import '../../core/constants/app_constants.dart';
 import '../../core/native/audio_query_channel.dart';
 import '../../core/utils/di_injector.dart';
 import '../../core/widgets/banner_ad_widget.dart';
@@ -208,7 +209,7 @@ class _PermissionScreenState extends State<PermissionScreen>
                           Expanded(
                             child: Text(
                               _audioGranted
-                                  ? 'Required audio permission is granted. You can proceed to SoundWave.'
+                                  ? 'Required audio permission is granted. You can proceed to ${AppConstants.appName}.'
                                   : 'Audio storage permission is required to browse and play your songs.',
                               style: AppTypography.bodySmall(textSecondary),
                             ),
@@ -246,7 +247,7 @@ class _PermissionScreenState extends State<PermissionScreen>
                           children: [
                             Text(
                               _audioGranted
-                                  ? 'Continue to SoundWave'
+                                  ? 'Continue to ${AppConstants.appName}'
                                   : 'Grant Audio Permission',
                               style: AppTypography.titleMedium(Colors.white),
                             ),

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../config/theme/app_colors.dart';
@@ -72,6 +73,71 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Could not open privacy policy URL.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _rateOnPlayStore() async {
+    final packageName =
+        _packageInfo?.packageName ?? AppConstants.defaultPackageName;
+    final marketUri = Uri.parse('market://details?id=$packageName');
+    final webUri = Uri.parse(
+      'https://play.google.com/store/apps/details?id=$packageName',
+    );
+
+    try {
+      final launched = await launchUrl(
+        marketUri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched) {
+        await launchUrl(webUri, mode: LaunchMode.externalApplication);
+      }
+    } catch (_) {
+      try {
+        await launchUrl(webUri, mode: LaunchMode.externalApplication);
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Could not open Google Play Store.'),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      }
+    }
+  }
+
+  Future<void> _shareApp() async {
+    final packageName =
+        _packageInfo?.packageName ?? AppConstants.defaultPackageName;
+    final playStoreUrl =
+        'https://play.google.com/store/apps/details?id=$packageName';
+    final shareText =
+        'Check out ${AppConstants.appName}! Enjoy seamless music playback and offline listening: $playStoreUrl';
+
+    final box = context.findRenderObject() as RenderBox?;
+    final origin = box != null
+        ? (box.localToGlobal(Offset.zero) & box.size)
+        : null;
+
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          text: shareText,
+          subject: 'Share ${AppConstants.appName}',
+          sharePositionOrigin: origin,
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Unable to share app at this moment.'),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -263,6 +329,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onTap: () => FolderFilterBottomSheet.show(context),
                   ),
 
+                  const SettingsSectionHeader(title: 'Feedback & Support'),
+                  SettingsTile(
+                    title: 'Rate on Play Store',
+                    subtitle: 'Show your support with a 5-star rating',
+                    leadingIcon: Icons.star_rounded,
+                    trailing: Icon(
+                      Icons.open_in_new_rounded,
+                      color: textSecondary,
+                      size: 18.sp,
+                    ),
+                    onTap: _rateOnPlayStore,
+                  ),
+                  SettingsTile(
+                    title: 'Share App',
+                    subtitle:
+                        'Share ${AppConstants.appName} with friends and family',
+                    leadingIcon: Icons.share_rounded,
+                    onTap: _shareApp,
+                  ),
+
                   const SettingsSectionHeader(title: 'About & Legal'),
                   SettingsTile(
                     title: 'Privacy Policy',
@@ -283,6 +369,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       context: context,
                       applicationName: AppConstants.appName,
                       applicationVersion: _packageInfo?.version ?? '2.0.0',
+                      applicationLegalese:
+                          'Developed by ${AppConstants.developerName}',
                     ),
                   ),
                   Gap(40.h),

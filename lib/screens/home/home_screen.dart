@@ -6,6 +6,7 @@ import 'package:gap/gap.dart';
 import '../../config/routes/app_routes.dart';
 import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
+import '../../core/constants/app_constants.dart';
 import '../../core/enums/filter_type.dart';
 import '../../core/utils/di_injector.dart';
 import '../../core/widgets/shimmer_card.dart';
@@ -305,7 +306,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Text(
               isPermanentlyDenied
                   ? 'Access to audio files has been permanently denied. Please grant permission in your system settings to browse local music.'
-                  : 'SoundWave needs permission to read audio files and metadata from your device storage.',
+                  : '${AppConstants.appName} needs permission to read audio files and metadata from your device storage.',
               style: AppTypography.bodyMedium(textSecondary),
               textAlign: TextAlign.center,
             ),

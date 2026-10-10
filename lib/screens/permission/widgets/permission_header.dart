@@ -4,6 +4,7 @@ import 'package:gap/gap.dart';
 
 import '../../../config/theme/app_colors.dart';
 import '../../../config/theme/app_typography.dart';
+import '../../../core/constants/app_constants.dart';
 
 class PermissionHeader extends StatelessWidget {
   const PermissionHeader({super.key});
@@ -44,7 +45,7 @@ class PermissionHeader extends StatelessWidget {
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 20.w),
           child: Text(
-            'To discover your music library and deliver background audio playback, SoundWave requires access to your device media.',
+            'To discover your music library and deliver background audio playback, ${AppConstants.appName} requires access to your device media.',
             style: AppTypography.bodyMedium(textSecondary),
             textAlign: TextAlign.center,
           ),
