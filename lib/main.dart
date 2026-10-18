@@ -5,8 +5,8 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'config/routes/app_router.dart';
 import 'config/routes/app_routes.dart';
 import 'config/theme/app_theme.dart';
+import 'core/ads/ad_manager.dart';
 import 'core/constants/app_constants.dart';
-import 'core/services/ad_service.dart';
 import 'core/utils/di_injector.dart';
 import 'data/repositories/audio_repository.dart';
 import 'logic/audio/audio_library_cubit.dart';
@@ -17,6 +17,7 @@ import 'logic/theme/theme_state.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await AdManager.initialize();
   await DiInjector.initMain();
   sl<AudioLibraryCubit>().init();
   sl<PlaylistCubit>().loadPlaylists();
@@ -35,9 +36,6 @@ class _MyAppState extends State<MyApp> {
   void initState() {
     super.initState();
     _initExternalAudioIntentHandler();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      sl<AdService>().showAppOpenAd(isAppLaunch: true);
-    });
   }
 
   void _initExternalAudioIntentHandler() async {

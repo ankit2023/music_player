@@ -6,10 +6,10 @@ import 'package:gap/gap.dart';
 import '../../config/routes/app_routes.dart';
 import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
+import '../../core/ads/widgets/app_banner_ad.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/native/audio_query_channel.dart';
 import '../../core/utils/di_injector.dart';
-import '../../core/widgets/banner_ad_widget.dart';
 import '../../data/repositories/audio_repository.dart';
 import '../../logic/audio/audio_library_cubit.dart';
 import 'widgets/permission_card.dart';
@@ -220,7 +220,9 @@ class _PermissionScreenState extends State<PermissionScreen>
                   ],
                 ),
               ),
-              Gap(16.h),
+              Gap(10.h),
+              AppBannerAd.permission(),
+              Gap(10.h),
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
@@ -268,8 +270,6 @@ class _PermissionScreenState extends State<PermissionScreen>
           ),
         ),
       ),
-      bottomNavigationBar:
-          const SafeArea(top: false, child: BannerAdWidget(placementId: 'permission')),
     );
   }
 }

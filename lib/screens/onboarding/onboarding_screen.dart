@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
+
 import '../../config/routes/app_routes.dart';
 import '../../config/theme/app_typography.dart';
+import '../../core/ads/widgets/app_banner_ad.dart';
 import '../../core/utils/di_injector.dart';
-import '../../core/widgets/banner_ad_widget.dart';
 import '../../data/models/onboarding_step_model.dart';
 import '../../data/services/preference_service.dart';
 import 'widgets/onboarding_indicator.dart';
@@ -74,9 +75,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 itemCount: _steps.length,
                 onPageChanged: (page) => setState(() => _currentPage = page),
                 itemBuilder: (context, index) {
-                  return OnboardingPageItem(
-                    step: _steps[index],
-                  );
+                  return OnboardingPageItem(step: _steps[index]);
                 },
               ),
             ),
@@ -86,26 +85,22 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               activeIndex: _currentPage,
               activeColor: theme.primaryColor,
             ),
-            Gap(28.h),
+            Gap(12.h),
+            AppBannerAd.intro(),
+            Gap(12.h),
             Padding(
               padding: EdgeInsets.symmetric(horizontal: 24.w),
               child: SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
                   onPressed: _onNext,
-                  child: Text(
-                    isLastPage ? 'Get Started' : 'Next Step',
-                  ),
+                  child: Text(isLastPage ? 'Get Started' : 'Next Step'),
                 ),
               ),
             ),
-            Gap(20.h),
+            Gap(16.h),
           ],
         ),
-      ),
-      bottomNavigationBar: const SafeArea(
-        top: false,
-        child: BannerAdWidget(placementId: 'onboarding'),
       ),
     );
   }

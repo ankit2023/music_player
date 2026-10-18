@@ -12,9 +12,7 @@ import '../../logic/audio/audio_player_handler.dart';
 import '../../logic/playlist/playlist_cubit.dart';
 import '../../logic/theme/theme_cubit.dart';
 
-import '../services/ad_service.dart';
 import '../services/home_widget_service.dart';
-import '../widgets/banner_ad_widget.dart';
 
 final GetIt sl = GetIt.instance;
 
@@ -50,11 +48,6 @@ abstract final class DiInjector {
     if (lastPlayedSong != null) {
       audioHandler.restoreSavedSong(lastPlayedSong);
     }
-
-    final adService = AdService();
-    await adService.init();
-    sl.registerSingleton<AdService>(adService);
-    BannerAdWidget.preloadSongDetailsAd();
 
     sl.registerLazySingleton<AudioQueryChannel>(
       () => const AudioQueryChannel(),

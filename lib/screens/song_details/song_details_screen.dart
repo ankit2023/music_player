@@ -9,8 +9,8 @@ import 'package:gap/gap.dart';
 import '../../config/routes/app_routes.dart';
 import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
+import '../../core/ads/widgets/song_details_banner_ad.dart';
 import '../../core/utils/di_injector.dart';
-import '../../core/widgets/banner_ad_widget.dart';
 import '../../core/widgets/select_playlist_bottom_sheet.dart';
 import '../../core/widgets/song_details_bottom_sheet.dart';
 import '../../data/models/song_model.dart';
@@ -298,7 +298,7 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
                     ),
                   ),
                   Gap(16.h),
-                  const BannerAdWidget(placementId: 'song_details'),
+                  SongDetailsBannerAd(),
                   Gap(16.h),
                   SongProgressBar(
                     audioHandler: _audioHandler,
