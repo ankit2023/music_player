@@ -9,7 +9,6 @@ import '../../config/theme/app_typography.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/native/audio_query_channel.dart';
 import '../../core/utils/di_injector.dart';
-import '../../core/widgets/banner_ad_widget.dart';
 import '../../data/repositories/audio_repository.dart';
 import '../../logic/audio/audio_library_cubit.dart';
 import 'widgets/permission_card.dart';
@@ -268,8 +267,6 @@ class _PermissionScreenState extends State<PermissionScreen>
           ),
         ),
       ),
-      bottomNavigationBar:
-          const SafeArea(top: false, child: BannerAdWidget(placementId: 'permission')),
     );
   }
 }
