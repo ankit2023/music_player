@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../ads/widgets/app_banner_ad.dart';
 import 'widgets/app_bottom_nav_bar.dart';
 import 'widgets/mini_player_bar.dart';
 
@@ -25,9 +26,15 @@ class MainWrapper extends StatelessWidget {
           const MiniPlayerBar(),
         ],
       ),
-      bottomNavigationBar: AppBottomNavBar(
-        currentIndex: navigationShell.currentIndex,
-        onTap: _onTap,
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppBannerAd.baseLayout(),
+          AppBottomNavBar(
+            currentIndex: navigationShell.currentIndex,
+            onTap: _onTap,
+          ),
+        ],
       ),
     );
   }

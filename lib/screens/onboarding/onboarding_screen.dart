@@ -4,6 +4,7 @@ import 'package:gap/gap.dart';
 
 import '../../config/routes/app_routes.dart';
 import '../../config/theme/app_typography.dart';
+import '../../core/ads/widgets/app_banner_ad.dart';
 import '../../core/utils/di_injector.dart';
 import '../../data/models/onboarding_step_model.dart';
 import '../../data/services/preference_service.dart';
@@ -84,7 +85,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               activeIndex: _currentPage,
               activeColor: theme.primaryColor,
             ),
-            Gap(28.h),
+            Gap(12.h),
+            AppBannerAd.intro(),
+            Gap(12.h),
             Padding(
               padding: EdgeInsets.symmetric(horizontal: 24.w),
               child: SizedBox(
@@ -95,7 +98,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
               ),
             ),
-            Gap(20.h),
+            Gap(16.h),
           ],
         ),
       ),

@@ -6,6 +6,7 @@ import 'package:gap/gap.dart';
 import '../../config/routes/app_routes.dart';
 import '../../config/theme/app_colors.dart';
 import '../../config/theme/app_typography.dart';
+import '../../core/ads/widgets/app_banner_ad.dart';
 import '../../core/utils/di_injector.dart';
 import '../../core/widgets/delete_confirm_bottom_sheet.dart';
 import '../../core/widgets/song_tile.dart';
@@ -277,6 +278,12 @@ class _PlaylistSongsScreenState extends State<PlaylistSongsScreen> {
                 ),
               SliverToBoxAdapter(child: Gap(30.h)),
             ],
+          ),
+          bottomNavigationBar: SafeArea(
+            top: false,
+            child: AppBannerAd.baseLayout(
+              key: ValueKey('playlist_songs_banner_${_playlist.id}'),
+            ),
           ),
         );
       },
