@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 abstract final class AdManager {
-  static bool isDebug = true;
+  static bool isDebug = kDebugMode;
 
   static const String prodHomeScreenBannerId =
       'ca-app-pub-6431086869827222/9317349676';
